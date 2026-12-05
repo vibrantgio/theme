@@ -198,6 +198,12 @@ func TextStemWeight(size float32, fg, fill color.NRGBA) StemWeight {
 
 // stemStepOf is TextStemWeight as a multiple of stemStep.
 func stemStepOf(size float32, fg, fill color.NRGBA) int {
+	return min(max(neededStemStep(size, fg, fill), stemStepMin), stemStepMax)
+}
+
+// neededStemStep is the multiple of stemStep that text at size pt in fg on
+// fill needs, before the shaper's held steps bound it.
+func neededStemStep(size float32, fg, fill color.NRGBA) int {
 	if size <= 0 {
 		return 0
 	}
@@ -206,8 +212,7 @@ func stemStepOf(size float32, fg, fill color.NRGBA) int {
 	lighter := vgcolor.RelativeLuminance(fg) >= vgcolor.RelativeLuminance(fill)
 	s := float64(size)
 	w := (platformStem(s, lighter)-blendCorrection(fg, fill))/s - shippedStem
-	k := max(int(math.Round(w/stemStep)), int(math.Ceil((minDrawnStem/s-shippedStem)/stemStep)))
-	return min(max(k, stemStepMin), stemStepMax)
+	return max(int(math.Round(w/stemStep)), int(math.Ceil((minDrawnStem/s-shippedStem)/stemStep)))
 }
 
 // The platform's stems for semibold and bold text, as stored, in px at 1x,
