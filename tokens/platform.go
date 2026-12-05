@@ -20,7 +20,7 @@
 // for every one of these names itself; these recorded sets are what the
 // other platforms — and every test — read.
 //
-// Thirty-five fields are not AppKit's reading. The platform paints a sidebar, a
+// Thirty-nine fields are not AppKit's reading. The platform paints a sidebar, a
 // grouped box, a selected sidebar row, the count at a sidebar row's trailing
 // end, a text field's insertion point, a search field's recess on a sidebar, a push
 // button, the find bar's button, a hovered and a pressed
@@ -28,10 +28,12 @@
 // floating pane, a text field's hairline, an overlay scrollbar's thumb, a
 // list's alternating row, a content list's selected row, the rim and the shadow of an inset sidebar pane,
 // the edge and the shadow of a help tag,
-// the several fills a toolbar band's controls take
-// and the dim a sheet lays over the window it
+// the several fills a toolbar band's controls take,
+// a slider's knob, its shadow, the tick mark it covers, a disabled slider's
+// filled part and the dim a sheet lays over the window it
 // interrupts. Those fills were read off the stored captures in the
-// organization's macOS reference — the alternating row off the array AppKit
+// organization's macOS reference, the slider's off a drawing a command-line
+// program makes with no window — the alternating row off the array AppKit
 // answers with instead of a name, and confirmed against the capture. Each
 // carries the struct tag `appkit:"-"`, which is the whole of the rule the
 // live reader and the tests use: the live reader does not ask AppKit for a
@@ -82,6 +84,10 @@
 //	HighlightFill    #faefbd        #6e6e4d        measured: the match fill in Mail's find bar, the text on it unchanged
 //	HelpTagEdge      #000000 a0.176 #000000 a0.451 measured: the help tag's edge on every side, with its corner pixel and the white rim inside it
 //	HelpTagShadow    #000000 a0.110 #000000 a0.137 measured: the help tag's shadow, a curve of alphas per pixel cast from the tag moved 2 px down
+//	SliderKnob       #ffffff        #dddddd        measured offscreen: a slider's knob
+//	SliderKnobTickMark #ffffff      #e6e6e6        measured offscreen: the tick mark where the knob covers it
+//	SliderKnobShadow #000000 a0.043 #000000 a0.047 measured offscreen: the knob's drop shadow, 2.5 dp of reach raised 1 light and 1 sunk 3 dark
+//	SliderFilledPartDisabled #000000 a0.118 #ffffff a0.122 measured offscreen: a disabled slider's filled part
 //
 // The chrome material, the sidebar's pill, the grouped box, the push button,
 // the switched-off box and the field edge were read with "Tint window
@@ -924,6 +930,52 @@ type PlatformColors struct {
 	// rectangle's corner lands the product rule of [ShadowCurve.CornerAlpha]
 	// within 1 of 255 in both schemes.
 	HelpTagShadow ShadowCurve `appkit:"-"`
+
+	// SliderKnob is the fill of a slider's knob: #ffffff light and #dddddd
+	// dark.
+	//
+	// MEASURED offscreen, slider-probe.swift in the organization's macOS
+	// reference: the program draws the platform's slider with no window, and
+	// the knob's interior reads these bytes at 1x and 2x. The same program
+	// draws the checked box #0077f9 light and #067dff dark, where the window
+	// captures read [PlatformColors.AccentFill]. So a window capture can move
+	// this value. The reference records it as waiting for that capture.
+	SliderKnob color.NRGBA `appkit:"-"`
+
+	// SliderKnobTickMark is the tick mark where a slider's knob covers it:
+	// #ffffff light, the knob's own fill, and #e6e6e6 dark.
+	//
+	// MEASURED offscreen, slider-probe.swift: on a slider with steps the
+	// knob always covers one tick mark. Light, the knob hides it. Dark, a
+	// 2 dp dot shows at the bottom centre of the knob, in the columns and
+	// rows of the tick mark. Its centre reads #e6e6e6 at 2x. TertiaryLabel
+	// over the knob's #dddddd gives #e5e5e5, one 255th from that reading. A
+	// window capture can move this value.
+	SliderKnobTickMark color.NRGBA `appkit:"-"`
+
+	// SliderKnobShadow is the drop shadow a slider's knob casts. Light, it
+	// is black at 11 of 255 with 2.5 dp of reach, from a rectangle raised
+	// 1 dp. Dark, it is black at 12 of 255 with 1 dp of reach, from a
+	// rectangle sunk 3 dp.
+	//
+	// MEASURED offscreen, slider-probe.swift at 2x, the knob over the
+	// window's own fill. Light, the shadow reaches 9 px above the knob, with
+	// #eeeeee at its edge, 6 px below it and 11 px beside it. Dark, it
+	// reaches 9 px below the knob and nowhere else. A linear ramp with this
+	// geometry lands 208 sampled pixels per appearance at an rms of 0.59 of
+	// 255 light and 0.20 dark, worst 3.0 and 1.6. The program draws the
+	// light shadow heavier above the knob than below it. A window capture
+	// can move both readings.
+	SliderKnobShadow DropShadow `appkit:"-"`
+
+	// SliderFilledPartDisabled is the filled part of a disabled slider's
+	// track: black at 30 of 255 light and white at 31 of 255 dark, a
+	// coverage over the surface the slider stands on.
+	//
+	// MEASURED offscreen, slider-probe.swift: the disabled filled part reads
+	// #e1e1e1 over the window's #ffffff and #393939 over its #1e1e1e at 1x
+	// and 2x. These coverages give both bytes.
+	SliderFilledPartDisabled color.NRGBA `appkit:"-"`
 }
 
 // PlatformLight and PlatformDark are the recorded sets, aqua and darkAqua,
@@ -1029,7 +1081,11 @@ var (
 			Corner: color.NRGBA{A: 30},
 			Rim:    [2]color.NRGBA{{R: 0xff, G: 0xff, B: 0xff, A: 23}},
 		},
-		HelpTagShadow: ShadowCurve{Alpha: [ShadowCurveLen]color.NRGBA{{A: 28}, {A: 23}, {A: 18}, {A: 14}, {A: 10}, {A: 7}, {A: 5}, {A: 3}, {A: 2}, {A: 1}}, Offset: 2},
+		HelpTagShadow:            ShadowCurve{Alpha: [ShadowCurveLen]color.NRGBA{{A: 28}, {A: 23}, {A: 18}, {A: 14}, {A: 10}, {A: 7}, {A: 5}, {A: 3}, {A: 2}, {A: 1}}, Offset: 2},
+		SliderKnob:               color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff},
+		SliderKnobTickMark:       color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff},
+		SliderKnobShadow:         DropShadow{Peak: color.NRGBA{A: 11}, Reach: 2.5, Offset: -1},
+		SliderFilledPartDisabled: color.NRGBA{A: 30},
 	}
 
 	PlatformDark = PlatformColors{
@@ -1130,7 +1186,11 @@ var (
 			Corner: color.NRGBA{A: 90},
 			Rim:    [2]color.NRGBA{{R: 0xff, G: 0xff, B: 0xff, A: 39}, {R: 0xff, G: 0xff, B: 0xff, A: 8}},
 		},
-		HelpTagShadow: ShadowCurve{Alpha: [ShadowCurveLen]color.NRGBA{{A: 35}, {A: 29}, {A: 23}, {A: 17}, {A: 13}, {A: 9}, {A: 6}, {A: 4}, {A: 2}, {A: 1}, {A: 1}}, Offset: 2},
+		HelpTagShadow:            ShadowCurve{Alpha: [ShadowCurveLen]color.NRGBA{{A: 35}, {A: 29}, {A: 23}, {A: 17}, {A: 13}, {A: 9}, {A: 6}, {A: 4}, {A: 2}, {A: 1}, {A: 1}}, Offset: 2},
+		SliderKnob:               color.NRGBA{R: 0xdd, G: 0xdd, B: 0xdd, A: 0xff},
+		SliderKnobTickMark:       color.NRGBA{R: 0xe6, G: 0xe6, B: 0xe6, A: 0xff},
+		SliderKnobShadow:         DropShadow{Peak: color.NRGBA{A: 12}, Reach: 1, Offset: 3},
+		SliderFilledPartDisabled: color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 31},
 	}
 )
 

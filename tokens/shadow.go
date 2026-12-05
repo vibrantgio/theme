@@ -26,7 +26,8 @@ type DropShadow struct {
 	Reach float32
 	// Offset is how far below the shape that rectangle sits, in dp. Zero
 	// centres the shadow on the shape; a positive value is what makes a
-	// shadow heavier under a thing than over it.
+	// shadow heavier under a thing than over it. A negative value raises
+	// the rectangle above the shape.
 	Offset float32
 }
 

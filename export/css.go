@@ -143,6 +143,10 @@ var platformNames = []struct {
 	{"pane-shadow", func(p tokens.PlatformColors) stdcolor.NRGBA { return p.PaneShadow.Peak }},
 	{"help-tag-edge", func(p tokens.PlatformColors) stdcolor.NRGBA { return p.HelpTagEdge.Side }},
 	{"help-tag-shadow", func(p tokens.PlatformColors) stdcolor.NRGBA { return p.HelpTagShadow.Alpha[0] }},
+	{"slider-knob", func(p tokens.PlatformColors) stdcolor.NRGBA { return p.SliderKnob }},
+	{"slider-knob-tick-mark", func(p tokens.PlatformColors) stdcolor.NRGBA { return p.SliderKnobTickMark }},
+	{"slider-knob-shadow", func(p tokens.PlatformColors) stdcolor.NRGBA { return p.SliderKnobShadow.Peak }},
+	{"slider-filled-part-disabled", func(p tokens.PlatformColors) stdcolor.NRGBA { return p.SliderFilledPartDisabled }},
 }
 
 // platformVars is the platform's colour set as custom properties, one per

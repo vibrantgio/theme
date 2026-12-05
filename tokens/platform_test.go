@@ -31,7 +31,7 @@ const cataloguePath = "testdata/nscolors.tsv"
 //	shasum -a 256 ../../organisation/reference/macos/nscolors.tsv
 const (
 	referencePath   = "../../organisation/reference/macos/nscolors.tsv"
-	referenceDigest = "c69879387c4af02a0af1a503eb9e4258b67101d06e0022538a505ee51df6f87f"
+	referenceDigest = "5f29c65bdde813f05310fbd6b3415a5f8af0a8a6052c35fc2c7debf932aff296"
 )
 
 // appKitRowsWithoutField are the AppKit rows the token set has no field
@@ -921,5 +921,37 @@ func TestHighlightFillIsNotAppKitsAnswer(t *testing.T) {
 	}
 	if tokens.PlatformLight.HighlightFill == row.light || tokens.PlatformDark.HighlightFill == row.dark {
 		t.Error("HighlightFill has taken the AppKit findHighlightColor answer; it carries the fill read off Mail")
+	}
+}
+
+// TestSliderColoursLandTheOffscreenReadings pins the slider's colours to the
+// bytes the offscreen program reads over the window's own fill: the track's
+// rest in QuaternaryLabel, the tick marks in TertiaryLabel, the disabled
+// filled part at its coverage, and the light knob hiding the tick mark it
+// covers.
+func TestSliderColoursLandTheOffscreenReadings(t *testing.T) {
+	grey := func(v uint8) color.NRGBA { return color.NRGBA{R: v, G: v, B: v, A: 0xff} }
+	for _, c := range []struct {
+		name                   string
+		p                      tokens.PlatformColors
+		track, tick, filledOff color.NRGBA
+	}{
+		{"light", tokens.PlatformLight, grey(0xe6), grey(0xbd), grey(0xe1)},
+		{"dark", tokens.PlatformDark, grey(0x34), grey(0x56), grey(0x39)},
+	} {
+		w := c.p.WindowBackground
+		if got := vgcolor.Flatten(c.p.QuaternaryLabel, w); got != c.track {
+			t.Errorf("%s: the track's rest = %v, want the reading %v", c.name, got, c.track)
+		}
+		if got := vgcolor.Flatten(c.p.TertiaryLabel, w); got != c.tick {
+			t.Errorf("%s: a tick mark = %v, want the reading %v", c.name, got, c.tick)
+		}
+		if got := vgcolor.Flatten(c.p.SliderFilledPartDisabled, w); got != c.filledOff {
+			t.Errorf("%s: the disabled filled part = %v, want the reading %v", c.name, got, c.filledOff)
+		}
+	}
+	if tokens.PlatformLight.SliderKnobTickMark != tokens.PlatformLight.SliderKnob {
+		t.Errorf("light SliderKnobTickMark = %v, want the knob's own fill %v: the light knob hides the tick mark",
+			tokens.PlatformLight.SliderKnobTickMark, tokens.PlatformLight.SliderKnob)
 	}
 }
