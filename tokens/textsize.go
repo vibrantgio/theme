@@ -7,10 +7,11 @@ package tokens
 //
 // Text that follows the text size keeps its typography role, and every
 // role changes in the same proportion: [TextSize.Ratio], the text size
-// over the platform's. The caller chooses per draw site: text in the
-// content sets its role through [TextStyle.AtTextSize] or
-// [Typography.AtTextSize], and a control's title, the toolbar, a menu and
-// a sidebar's rows use the role as [DefaultTypography] holds it.
+// over the platform's. The caller chooses per draw site. Text in the
+// content and a sidebar's rows and section headings set their roles
+// through [TextStyle.AtTextSize] or [Typography.AtTextSize]. The sidebar's
+// search field, every other control, the toolbar and a menu use the role
+// as [DefaultTypography] holds it.
 //
 // Provenance, per number. The readings are in
 // `organisation/reference/macos/controls.md`, under "What the text size
