@@ -7,7 +7,7 @@ require (
 	github.com/go-text/typesetting v0.3.4
 	github.com/reactivego/rx v0.3.0
 	github.com/vibrantgio/font v0.4.6
-	github.com/vibrantgio/mvu v1.1.6
+	github.com/vibrantgio/mvu v1.1.7
 	golang.org/x/image v0.44.0
 	golang.org/x/sys v0.47.0
 	golang.org/x/text v0.40.0
