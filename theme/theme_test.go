@@ -1,9 +1,8 @@
 package theme_test
 
-// rx.TestScheduler does not exist in github.com/reactivego/rx; tests rely on
-// Subscribe's default serial trampoline scheduler (context without a scheduler
-// attached), which provides the deterministic, synchronous execution needed to
-// verify emission shape.
+// rx.TestScheduler does not exist in github.com/reactivego/rx: the tests rely
+// on Subscribe's default serial trampoline scheduler, which runs
+// synchronously.
 
 import (
 	"context"
@@ -14,7 +13,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// collect subscribes to obs synchronously and returns all emitted values.
 func collect[T any](obs rx.Observable[T]) ([]T, error) {
 	var out []T
 	err := obs.Subscribe(context.Background(), func(v T, err error, done bool) {

@@ -13,8 +13,6 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// TestWithFillSetsTheFillOnACopy: WithFill sets the fill on the context it
-// returns. The caller's context keeps the fill it had.
 func TestWithFillSetsTheFillOnACopy(t *testing.T) {
 	gtx := layout.Context{Ops: new(op.Ops)}
 	on := typeset.WithFill(gtx, tokens.PlatformLight.WindowBackground)
@@ -33,9 +31,6 @@ func TestWithFillSetsTheFillOnACopy(t *testing.T) {
 	}
 }
 
-// TestATranslucentFillIsFlattened: a translucent fill is flattened onto the
-// fill under it. With no fill under it, it is flattened onto the grey half
-// way between black and white.
 func TestATranslucentFillIsFlattened(t *testing.T) {
 	veil := color.NRGBA{A: 0x40}
 	grey := color.NRGBA{R: 0x80, G: 0x80, B: 0x80, A: 0xff}
@@ -49,11 +44,6 @@ func TestATranslucentFillIsFlattened(t *testing.T) {
 	}
 }
 
-// TestFontOnPicksTheStemWeightBySizeAndFill: through the fill on gtx, the
-// font of text in the label colour, in the secondary label colour and of
-// the white title on the default button is the font of its role's size and
-// of its colour against that fill, in both schemes. At 13 pt the label
-// colour on the light window background draws in a widened face.
 func TestFontOnPicksTheStemWeightBySizeAndFill(t *testing.T) {
 	white := color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	typ := tokens.DefaultTypography
@@ -84,8 +74,6 @@ func TestFontOnPicksTheStemWeightBySizeAndFill(t *testing.T) {
 	}
 }
 
-// TestStemFontOnKeepsTheFontsOwnStyle: StemFontOn picks the stem weight of
-// a ready font.Font by the fill on gtx and keeps its style and weight.
 func TestStemFontOnKeepsTheFontsOwnStyle(t *testing.T) {
 	p := tokens.PlatformLight
 	italic := font.Font{Style: font.Italic, Weight: font.Bold}

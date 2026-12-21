@@ -5,13 +5,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// Theme carries an rx.Observable for each token category. Consumers subscribe
-// to the fields they need and react to updates without polling.
+// A Theme assembled field by field must have every field set: a missing one
+// is a nil observable, not a default.
 type Theme struct {
-	// Platform carries the platform's colour set — AppKit's semantic
-	// colours under the emitted appearance, with the accent rows following
-	// the theme colour. It is the theme's only colour vocabulary;
-	// theme/system builds it.
 	Platform rx.Observable[tokens.PlatformColors]
 
 	Typography rx.Observable[tokens.Typography]
@@ -21,10 +17,6 @@ type Theme struct {
 	Radius     rx.Observable[tokens.RadiusScale]
 }
 
-// Default returns a Theme whose every field emits the package-level default
-// value once and then completes. It is the canonical starting point for static
-// or test scenarios that do not need live token switching. Its scheme is
-// light.
 func Default() Theme {
 	return Theme{
 		Platform:   rx.Of(tokens.PlatformLight),

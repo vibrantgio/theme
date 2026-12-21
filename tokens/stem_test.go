@@ -16,14 +16,6 @@ import (
 	vgcolor "github.com/vibrantgio/theme/color"
 )
 
-// TestEachStemFamilyWidensOnlyItsHeldFaces: the shaper's collection is the
-// faces as shipped, then a copy of every Roboto entry under each stem
-// weight the shaper holds but zero. Of the copies, Roboto Regular upright
-// has a face of its own at each step of the regular range, and Roboto Bold
-// upright at each step of boldSteps. Then follows a copy of every Roboto
-// Mono entry under each step of monoSteps but zero, and of these copies
-// Roboto Mono Regular upright has a face of its own. Every other copy is
-// the face as shipped.
 func TestEachStemFamilyWidensOnlyItsHeldFaces(t *testing.T) {
 	faces := DefaultTypography.Faces
 	got := stemFaces(faces)
@@ -107,13 +99,8 @@ func TestEachStemFamilyWidensOnlyItsHeldFaces(t *testing.T) {
 	}
 }
 
-// TestTheBoldStemFollowsTheWeight: Roboto Bold upright draws weight 600
-// and weight 700, and each weight has its own platform rows. For each
-// role with a row, the stem as stored that the step gives, the stem as
-// shipped plus the step at the size, plus the blend correction, is the
-// platform's stem to half a step. The shaper holds those steps and zero,
-// and no other. The Headline lighter than its fill has no platform row
-// whose weight is read, so it draws as shipped.
+// The Headline lighter than its fill has no platform row whose weight is
+// read, so it draws as shipped.
 func TestTheBoldStemFollowsTheWeight(t *testing.T) {
 	held := []int{0}
 	for _, tg := range boldTargets() {
@@ -157,13 +144,8 @@ func TestTheBoldStemFollowsTheWeight(t *testing.T) {
 	}
 }
 
-// TestTheMonoStemIsThePlatformsMonospacedRow: for each colour and fill
-// that draws code in the Code role, the stem as stored that the held step
-// gives, the stem as shipped plus the step at the size, plus the blend
-// correction, is the platform's monospaced stem to half a step. The target
-// at 13 pt is DERIVED from the platform's 11 pt em: 1.31 px for darker text
-// and 1.59 px for lighter text. The shaper holds the targets' steps and
-// zero, and no other.
+// The target at 13 pt is DERIVED from the platform's 11 pt em: 1.31 px for
+// darker text and 1.59 px for lighter text.
 func TestTheMonoStemIsThePlatformsMonospacedRow(t *testing.T) {
 	size := DefaultTypography.Code.Size
 	held := []int{0}
@@ -192,8 +174,6 @@ func TestTheMonoStemIsThePlatformsMonospacedRow(t *testing.T) {
 	}
 }
 
-// TestEveryCopySharesTheShaper: copies of a typography hand back one shaper
-// of each kind.
 func TestEveryCopySharesTheShaper(t *testing.T) {
 	a, b := DefaultTypography, DefaultTypography
 	if a.DeterministicShaper() != b.DeterministicShaper() || a.Shaper() != b.Shaper() {
@@ -201,14 +181,8 @@ func TestEveryCopySharesTheShaper(t *testing.T) {
 	}
 }
 
-// TestTheStemWeightFollowsSizeAndTheTextAgainstItsFill: at one size, the
-// stem weight of darker text falls as its contrast with the fill falls, and
-// the stem weight of lighter text rises. Above 13 pt the stem weight falls
-// as the size grows. In each case the stem as stored that the weight gives,
-// the stem as shipped plus the weight at the size, plus the blend
-// correction, is the platform's stem to half a step. The one exception is a
-// stem that the floor raises: it is drawn minDrawnStem wide to one step,
-// and no stem is drawn narrower.
+// The one exception is a stem that the minimum raises: it is drawn
+// minDrawnStem wide to one step, and no stem is drawn narrower.
 func TestTheStemWeightFollowsSizeAndTheTextAgainstItsFill(t *testing.T) {
 	white := color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	l, d := PlatformLight, PlatformDark
@@ -260,9 +234,6 @@ func TestTheStemWeightFollowsSizeAndTheTextAgainstItsFill(t *testing.T) {
 	}
 }
 
-// TestThePlatformStemFollowsTheRowsAndTheLine: the platform's stem is the
-// measured rows at 10 to 13 pt, and above 13 pt the DERIVED line through
-// the 13 pt and 28 pt rows.
 func TestThePlatformStemFollowsTheRowsAndTheLine(t *testing.T) {
 	for _, tc := range []struct {
 		size    float64
@@ -279,13 +250,6 @@ func TestThePlatformStemFollowsTheRowsAndTheLine(t *testing.T) {
 	}
 }
 
-// TestStemFontNamesAStemFamilyForRobotoOnly: text in Roboto, named or as
-// the empty typeface, shapes in the family of its stem weight, and at the
-// stem weight zero in Roboto as shipped. Roboto Bold upright takes the
-// stem weight of its own weight's rows. Roboto Mono Regular upright takes
-// the stem weight of the platform's monospaced row. Roboto Mono's bold and
-// italic faces, JetBrains Mono and any other typeface keep their font. No
-// font changes its weight or style.
 func TestStemFontNamesAStemFamilyForRobotoOnly(t *testing.T) {
 	light := PlatformLight
 	dark := PlatformDark
@@ -344,14 +308,6 @@ func TestStemFontNamesAStemFamilyForRobotoOnly(t *testing.T) {
 	}
 }
 
-// TestAStemFamilyShapesInItsOwnFace: through both shapers, Roboto Regular
-// upright in a stem family shapes in a face of its own, with the advances
-// of the face as shipped. Roboto Bold upright shapes in a face of its own
-// in a family of boldSteps, with the advances as shipped, and as shipped in
-// any other family. Roboto Medium in a stem family shapes in the face as
-// shipped. Roboto Mono Regular upright shapes in a face of its own in each
-// family of monoSteps, with the advances as shipped, and Roboto Mono Bold
-// shapes as shipped there.
 func TestAStemFamilyShapesInItsOwnFace(t *testing.T) {
 	typ := DefaultTypography
 	const px = 13

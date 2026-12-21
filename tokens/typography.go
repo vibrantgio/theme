@@ -13,9 +13,8 @@ import (
 	"github.com/vibrantgio/font/robotomono"
 )
 
-// CSS-style numeric font weights used by the default typography. The values
-// follow the OpenType/CSS convention where regular is 400, so a zero weight
-// always means "unset".
+// The values follow the OpenType/CSS convention where regular is 400, so a
+// zero weight always means "unset".
 const (
 	WeightRegular  = 400
 	WeightMedium   = 500
@@ -23,92 +22,39 @@ const (
 	WeightBold     = 700
 )
 
-// FontWeight converts a CSS-style numeric weight, where regular is 400, to
-// gioui.org's font.Weight, which counts in steps of 100 from regular at 0:
-// FontWeight(400) is font.Normal and FontWeight(500) is font.Medium.
+// gioui.org's font.Weight counts in steps of 100 from regular at 0.
 func FontWeight(weight int) font.Weight {
 	return font.Weight(weight - WeightRegular)
 }
 
-// TextStyle describes one type role: the typeface to shape
-// with and its metrics. Size and LineHeight are in device-independent pixels
-// (dp); Weight is a CSS-style numeric weight where regular is 400 and medium
-// is 500. A role adds no tracking: the typeface's own spacing sets the text.
+// Size and LineHeight are in dp; Weight is a CSS-style numeric weight where
+// regular is 400. A role adds no tracking: the typeface's own spacing sets
+// the text.
 type TextStyle struct {
 	Typeface string
 	Weight   int
 	Size     float32
 
-	// LineHeight is the height of one line box in dp — the whole box, not the
-	// gap between lines, and not a multiplier. It means what CSS line-height
-	// means: text in this role occupies LineHeight per line whatever its
-	// glyphs measure, with the leading split evenly above and below the text.
-	// theme/export writes exactly this number into
-	// `--font-<role>-line-height`, so the design-surface mirror and the Gio
-	// rendering are stating the same fact.
-	//
-	// Handing it to gioui.org/widget.Label is not enough to get that, which is
-	// the trap this comment exists for. Gio spends the line height on the gap
-	// to the *next* line and gives the first line its own ascent plus descent,
-	// so a MaxLines:1 label — nearly every control in this system — reports
-	// the same size at any line height at all, and wrapped text lands one
-	// deficit short of a whole multiple. Lay text out through
-	// theme/typeset, which wraps widget.Label and adds the missing leading;
-	// components in this organization all do.
-	//
-	// Zero means "no line height" and leaves the shaper's own default in
-	// place. So does a negative one: widget.Label would install it and
-	// gioui.org/text would then baseline each line above the one before it,
-	// which is worse than any default, so theme/typeset drops it.
+	// The whole line box in dp, as CSS line-height means it, not the gap
+	// between lines and not a multiplier. widget.Label does not give that, so
+	// lay text out through theme/typeset. Zero or a negative value leaves the
+	// shaper's own default in place.
 	LineHeight float32
 }
 
-// DocumentHeadingScale is the six-step heading scale a prose surface sets
-// its headings in: a rendered document, an article, a note, a long-form
-// reading column — anywhere running text is broken up by headings that recur
-// every few paragraphs rather than announcing a screen. Index i holds level
-// i+1; use Level to address the scale by heading level.
-//
-// The scale is that surface's own role — the reading surface, the content,
-// as against the chrome a screen is assembled from. The title roles size the
-// one line at the top of a view; a document ranks its sections with this
-// scale, and keeping the two apart lets a reading scale be tuned for reading
-// without a screen's chrome following it.
-//
-// # The proportions
-//
-// The scale is geometric in the body role's size, stepping by about 1.13
-// from level 6 up to level 1:
-//
-//	level 1   1.6 × body    level 4   1.125 × body
-//	level 2   1.4 × body    level 5   1.0   × body
-//	level 3   1.25 × body   level 6   0.875 × body
-//
-// The two ends are the fixed points. Level 1 at roughly 1.6 × body is the
-// largest a heading can be while a page of prose still reads as one text
-// rather than as a banner over some paragraphs, and it is where a
-// measurement of typeset reading surfaces puts the top of the scale. The
-// bottom lands at the reading size: a level-5 heading sets in the body's own
-// size and a level-6 heading just under it, because below the reading size a
-// heading stops reading as a heading and starts reading as fine print. The
-// even step between them is the point — a scale that crowds two adjacent
-// levels together to buy a bigger jump elsewhere leaves the reader unable to
-// rank the two it crowded.
-//
-// # The weight
-//
-// Every stop is bold, and the weight does not fall with the level. Size does
-// most of the work at the top of the scale, but by level 5 there is no size
-// difference left to do any, so weight is all that separates a heading from
-// the paragraph under it — and a scale whose deep levels fade towards the
-// body weight ends in steps the reader cannot pick out at all. Measured on
-// typeset reading surfaces, their headings hold a stroke about 1.5 times the
-// stroke of their own body text at every level they use, which is the bold
-// face's ratio against regular rather than the medium face's.
+// Index i holds level i+1. The scale is apart from the title roles, so a
+// reading scale can be tuned for reading without a screen's chrome following
+// it. Level 1 at about 1.6 × Body is the largest a heading can be while a
+// page of prose still reads as one text, and it is where a measurement of
+// typeset reading surfaces puts the top of the scale. Below the reading size
+// a heading reads as fine print, so level 5 is Body's size. Every stop is
+// bold, because by level 5 no size difference is left to separate a heading
+// from the paragraph under it. Measured on typeset reading surfaces, headings
+// hold a stroke about 1.5 times their body text's, which is the bold face's
+// ratio against regular rather than the medium face's.
 type DocumentHeadingScale [6]TextStyle
 
-// Level returns the style for heading level n, where n is 1–6. Any other n is
-// a programming error and panics.
+// Any n outside 1–6 is a programming error and panics.
 func (s DocumentHeadingScale) Level(n int) TextStyle {
 	if n < 1 || n > len(s) {
 		panic(fmt.Sprintf("tokens: DocumentHeadingScale.Level(%d): level must be 1–%d", n, len(s)))
@@ -116,25 +62,20 @@ func (s DocumentHeadingScale) Level(n int) TextStyle {
 	return s[n-1]
 }
 
-// Typography holds one TextStyle per type role.
 type Typography struct {
-	// SectionHeading sets a group's title and SmallSectionHeading a
-	// sidebar's section heading. In the reference's table "The role each
-	// style sets", the grouped box's title row gives 13 pt semibold and the
-	// sidebar's section heading row gives 11 pt semibold. Their line heights
-	// are the System font row's and the Small system font row's, at the same
-	// sizes. Roboto has no semibold face: the shaper draws weight 600 in
-	// Roboto's bold face.
+	// In the reference's table "The role each style sets", the grouped box's
+	// title row gives 13 pt semibold and the sidebar's section heading row
+	// gives 11 pt semibold. Their line heights are the System font row's and
+	// the Small system font row's, at the same sizes. Roboto has no semibold
+	// face: the shaper draws weight 600 in Roboto's bold face.
 	SectionHeading      TextStyle
 	SmallSectionHeading TextStyle
 
-	// The platform's text styles, with the platform's names, and the two
-	// system font sizes the platform sets outside its text styles. Each
-	// size, weight and line height is read on macOS 26.5.2 from
-	// NSFont.preferredFont(forTextStyle:) and NSFont.systemFontSize, with
-	// the line height from NSLayoutManager.defaultLineHeight(for:).
-	// EmptyStateLine is the system font at 28 pt, the size the platform
-	// sets the line of an empty state in. A role adds no tracking.
+	// Each size, weight and line height is read on macOS 26.5.2 from
+	// NSFont.preferredFont(forTextStyle:) and NSFont.systemFontSize, with the
+	// line height from NSLayoutManager.defaultLineHeight(for:).
+	// EmptyStateLine is the system font at 28 pt, the size the platform sets
+	// the line of an empty state in.
 	LargeTitle      TextStyle
 	Title1          TextStyle
 	Title2          TextStyle
@@ -150,50 +91,39 @@ type Typography struct {
 	SmallSystemFont TextStyle
 	EmptyStateLine  TextStyle
 
-	// Code is the monospace style code renders in — markdown code blocks and
-	// inline code spans. The platform has no monospaced text style, so Code
-	// is a role of the library's own: Body's metrics on the mono face.
+	// The platform has no monospaced text style, so Code is a role of the
+	// library's own.
 	Code TextStyle
 
-	// DocumentHeadings is the heading scale for prose surfaces, derived from
-	// Body rather than borrowed from the Headline and Title roles; see
-	// [DocumentHeadingScale] for what it is for and how its steps are
-	// proportioned. A screen's own title keeps the title roles.
+	// A screen's own title keeps the title roles.
 	DocumentHeadings DocumentHeadingScale
 
-	// Faces is the font collection both shapers build from. Every Typeface a
-	// role names must appear in it, or text in that role falls back to
-	// whatever face the shaper picks instead. Resolution is by Typeface name,
-	// so the order of entries only matters as fallback for text that names no
-	// typeface at all — the first faces are the default family.
-	//
-	// Use WithFaces to add to it; assigning here has no effect on a shaper
-	// that is already built — and because the cache is shared between a value
-	// and its copies, that includes one built through a different copy.
+	// Every Typeface a role names must appear in it, or text in that role
+	// falls back to whatever face the shaper picks. The first faces are the
+	// default family for text that names no typeface. Assigning here has no
+	// effect on a shaper that is already built, also one built through
+	// another copy: use WithFaces.
 	Faces []font.FontFace
 
-	// shapers is a pointer because a Typography travels by value through rx
-	// emissions: a cache in the struct would die with each copy, and each
-	// emission would parse the faces and list the platform's fonts again.
-	// WithFaces gives a new cache, because other faces need another shaper.
+	// A pointer because a Typography travels by value through rx emissions: a
+	// cache in the struct would die with each copy, and each emission would
+	// parse the faces and list the platform's fonts again. WithFaces gives a
+	// new cache, because other faces need another shaper.
 	shapers *shaperCache
 }
 
-// shaperCache is the lazily filled pair of shapers that a Typography shares
-// with every copy of itself. The two configurations are separate fields
-// because handing back the wrong one would make a test's pinned faces silently
-// machine-dependent — or an application's text silently unresolvable.
+// Two fields, because handing back the wrong shaper would make a test's
+// pinned faces silently machine-dependent, or an application's text silently
+// unresolvable.
 type shaperCache struct {
 	shaper       *text.Shaper
 	pinnedShaper *text.Shaper
 }
 
-// shaperMu guards the cache fields, because the rx goroutines of one window
-// make its cache. It does not make a shaper safe on two goroutines.
+// The rx goroutines of one window make its cache. The mutex does not make a
+// shaper safe on two goroutines.
 var shaperMu sync.Mutex
 
-// cache returns t's shaper cache, allocating an empty one if t was built as a
-// bare composite literal instead of being derived from DefaultTypography.
 // Callers must hold shaperMu.
 func (t *Typography) cache() *shaperCache {
 	if t.shapers == nil {
@@ -202,32 +132,15 @@ func (t *Typography) cache() *shaperCache {
 	return t.shapers
 }
 
-// Shaper returns the shaper applications should draw with: Faces first, then
-// the platform's own fonts for anything Faces cannot serve. It is built on the
-// first call and cached, and every copy of the value it was built through —
-// including every copy an rx emission makes — hands back that same shaper.
-// It holds Roboto and Roboto Mono as shipped, and one family per stem weight
-// that [StemFont] names. The draw site picks the family by the text against
-// its fill; theme/typeset does it for every text it lays out.
-//
-// The fallback is the point. Faces is Roboto and Roboto Mono, which between
-// them carry no arrow, no box-drawing character and no dingbat, so a shaper
-// confined to them draws a missing-glyph box — tofu — for text a real
-// application genuinely receives. Leaving the system fonts on means text
-// resolves: all of it, including the glyphs no embedded face was ever going to
-// have.
-//
-// What the platform serves therefore varies by machine, which is exactly why
-// tests must not use this one. See DeterministicShaper.
-//
-// # One shaper, one window
+// What the platform serves varies by machine, so tests must not use this
+// shaper: see DeterministicShaper. The draw site picks the stem family by the
+// text against its fill; theme/typeset does it for every text it lays out.
 //
 // Gio's shaper is not safe on two goroutines: it panics on its internal map.
 // Each window lays out on its own goroutine, so a shaper must stay in one
 // window. Every copy of a Typography gives the shaper of its source, so a
-// copy does not give a second window a shaper of its own. A second window
-// draws from the Typography that [Shapers.Of] gives, with a [Shapers] that
-// only that window uses.
+// second window draws from the Typography that [Shapers.Of] gives, with a
+// [Shapers] that only that window uses.
 func (t *Typography) Shaper() *text.Shaper {
 	shaperMu.Lock()
 	defer shaperMu.Unlock()
@@ -238,18 +151,17 @@ func (t *Typography) Shaper() *text.Shaper {
 	return c.shaper
 }
 
-// Shapers is the shaper cache of one window. The zero value is ready. The
-// window makes one Shapers, and only that window draws from it.
+// The zero value is ready. The window makes one Shapers, and only that window
+// draws from it.
 type Shapers struct {
 	from, own *shaperCache
 }
 
-// Of returns t with the shapers of s. While the faces stay the same, every
-// Typography that s gives shares one cache, so the window does not build a
-// shaper at each theme value. Of keys the cache on the cache of t: a
-// Typography built as a bare literal has none, so derive t from
-// DefaultTypography or WithFaces. The subscribers of one window's
-// typography call Of on their own rx goroutines.
+// While the faces stay the same, every Typography that s gives shares one
+// cache, so the window does not build a shaper at each theme value. Of keys
+// the cache on the cache of t: a Typography built as a bare literal has none,
+// so derive t from DefaultTypography or WithFaces. The subscribers of one
+// window's typography call Of on their own rx goroutines.
 func (s *Shapers) Of(t Typography) Typography {
 	shaperMu.Lock()
 	defer shaperMu.Unlock()
@@ -262,30 +174,9 @@ func (s *Shapers) Of(t Typography) Typography {
 	return t
 }
 
-// DeterministicShaper returns the shaper golden tests must draw with: Faces
-// and nothing else, system fonts off, so that the same text shapes to the same
-// pixels on every machine. It is built on the first call and cached separately
-// from Shaper's, in the same cache every copy of the value shares. It holds
-// both Roboto families, as Shaper does. Only one window uses it, as with
-// Shaper.
-//
-// A test that pins its faces this way says what it wants, which is stricter
-// than inheriting a default — it cannot drift when the default changes, and it
-// cannot pass here and fail on a machine with a different font set.
-//
-// The pinning is real: a rune outside Faces shapes to the missing-glyph glyph
-// rather than to whatever the machine happens to own. A test that legitimately
-// draws such a rune adds the face that carries it instead of reaching for the
-// platform's:
-//
-//	typ := tokens.DefaultTypography.WithFaces(notosansmono.FontFace())
-//	shaper := typ.DeterministicShaper()
-//
-// That keeps the test deterministic without making it blind. It does not make
-// symbols acceptable in a golden image: the face serving a symbol is the
-// machine-dependent thing goldens exist to avoid, so symbol coverage is
-// asserted at the glyph level — the shaper resolved this rune to a real face —
-// and never as pixels.
+// Only one window uses it, as with Shaper. A golden never asserts a symbol as
+// pixels: the face serving a symbol depends on the machine, so symbol
+// coverage is asserted at the glyph level.
 func (t *Typography) DeterministicShaper() *text.Shaper {
 	shaperMu.Lock()
 	defer shaperMu.Unlock()
@@ -296,31 +187,10 @@ func (t *Typography) DeterministicShaper() *text.Shaper {
 	return c.pinnedShaper
 }
 
-// WithFaces returns a copy of t whose collection is Faces followed by extra,
-// with a fresh, empty shaper cache of its own, so the copy builds both shapers
-// from the wider collection. The receiver is untouched, and neither slice is
-// aliased.
-//
-// It is the one line an application adds a face with, rather than rebuilding
-// the collection by hand:
-//
-//	typ := tokens.DefaultTypography.WithFaces(notosansmono.FontFace())
-//
-// Two callers want this. An application that cannot rely on system fonts — a
-// container, a kiosk, anything shipping its own world — appends the optional
-// symbol face, since the fallback Shaper counts on is not there to be had. And
-// a test appends whatever face its subject legitimately draws from, then pins
-// it with DeterministicShaper.
-//
-// The extra faces go last, so they serve as fallback without displacing the
-// default family: text naming no typeface still resolves to Faces[0]'s.
-//
-// WithFaces is also the only supported way to get a second shaper out of this
-// type. Copying a Typography does not detach its cache, so a copy that must
-// shape from a different collection has to say so here.
-//
-// Call it while wiring, before shaping starts, on the goroutine that will do
-// the shaping.
+// The extra faces go last, so text naming no typeface still resolves to
+// Faces[0]'s family. Copying a Typography does not detach its cache, so this
+// is the only way to get a second shaper. Call it while wiring, before
+// shaping starts, on the goroutine that will do the shaping.
 func (t Typography) WithFaces(extra ...font.FontFace) Typography {
 	faces := make([]font.FontFace, 0, len(t.Faces)+len(extra))
 	faces = append(faces, t.Faces...)
@@ -330,14 +200,13 @@ func (t Typography) WithFaces(extra ...font.FontFace) Typography {
 	return t
 }
 
-// The two code faces a kept theme can name. Anything else — empty, absent,
-// or a name this package does not ship — is Roboto Mono, the default.
+// Anything else — empty, absent, or a name this package does not ship — is
+// Roboto Mono, the default.
 const (
 	CodeFaceRoboto    = "Roboto Mono"
 	CodeFaceJetBrains = "JetBrains Mono"
 )
 
-// IsCodeFace reports whether name is one of the two faces Code can be drawn in.
 // Empty is not a name: it is the file saying nothing, and the default stands.
 func IsCodeFace(name string) bool {
 	switch strings.TrimSpace(name) {
@@ -348,10 +217,9 @@ func IsCodeFace(name string) bool {
 	}
 }
 
-// CodeFace returns DefaultTypography with the named code face applied. It
-// is what a brand and a first-frame snapshot share, so the stream and the
-// opening frame cannot disagree. Empty, "Roboto Mono", and any unknown
-// name return DefaultTypography itself — the shared cache, not a copy.
+// A brand and a first-frame snapshot share it, so the stream and the opening
+// frame cannot disagree. Empty, "Roboto Mono", and any unknown name return
+// DefaultTypography itself — the shared cache, not a copy.
 func CodeFace(name string) Typography {
 	switch strings.TrimSpace(name) {
 	case CodeFaceJetBrains:
@@ -361,12 +229,9 @@ func CodeFace(name string) Typography {
 	}
 }
 
-// WithCodeFace returns a copy of t whose Code role names the face. "JetBrains
-// Mono" appends that family's four faces; Roboto and Roboto Mono stay in the
-// collection. Empty, "Roboto Mono", and any unknown name leave Code on
-// Roboto Mono and add no faces. Applying the code face t already has
-// returns t, so DefaultTypography.WithCodeFace("") keeps the process-wide
-// shaper cache.
+// Empty, "Roboto Mono", and any unknown name leave Code on Roboto Mono and
+// add no faces. Applying the code face t already has returns t, so
+// DefaultTypography.WithCodeFace("") keeps the process-wide shaper cache.
 func (t Typography) WithCodeFace(name string) Typography {
 	switch strings.TrimSpace(name) {
 	case CodeFaceJetBrains:
@@ -390,9 +255,7 @@ var (
 	jetbrainsTyp  Typography
 )
 
-// jetbrainsMonoTypography is DefaultTypography with Code on JetBrains Mono
-// and that family's four faces appended. Built once so every brand and
-// every first-frame snapshot share one shaper.
+// Built once so every brand and every first-frame snapshot share one shaper.
 func jetbrainsMonoTypography() Typography {
 	jetbrainsOnce.Do(func() {
 		t := DefaultTypography.WithFaces(jetbrainsmono.FontFaces()...)
@@ -402,16 +265,10 @@ func jetbrainsMonoTypography() Typography {
 	return jetbrainsTyp
 }
 
-// WithEmoji returns t with Noto Color Emoji appended as fallback, so a
-// pinned shaper resolves 😀 instead of Roboto's .notdef. Nothing names
-// that typeface as a role: the shaper reaches it only for runes the
-// faces ahead of it cannot serve.
-//
-// If t already carries the face, the receiver is returned unchanged so
-// the shared cache is kept. DefaultTypography.WithEmoji() is
-// [EmojiTypography], and CodeFace("JetBrains Mono").WithEmoji() is the
-// matching JetBrains singleton, so a first-frame snapshot and the
-// stream that is about to emit the same value share one shaper.
+// Nothing names that typeface as a role: the shaper reaches it only for runes
+// the faces ahead of it cannot serve. If t already holds the face, t is
+// returned unchanged so the shared cache is kept, and a first-frame snapshot
+// and the stream share one shaper.
 func (t Typography) WithEmoji() Typography {
 	if hasEmojiFace(t.Faces) {
 		return t
@@ -441,11 +298,9 @@ var (
 	jetbrainsEmojiTyp  Typography
 )
 
-// EmojiTypography is DefaultTypography.WithEmoji(), built once. It is
-// the live default: LiveTheme emits it, and Brand.Typography is it
-// when Mono is empty. DefaultTypography itself stays Roboto and
-// Roboto Mono so goldens and DeterministicShaper do not parse 9.9 MB
-// of color emoji on every pinned render.
+// DefaultTypography itself stays Roboto and Roboto Mono so goldens and
+// DeterministicShaper do not parse 9.9 MB of color emoji on every pinned
+// render.
 func EmojiTypography() Typography {
 	emojiOnce.Do(func() {
 		emojiTyp = DefaultTypography.WithFaces(notocoloremoji.FontFace())
@@ -453,8 +308,7 @@ func EmojiTypography() Typography {
 	return emojiTyp
 }
 
-// jetbrainsEmojiTypography is CodeFace("JetBrains Mono").WithEmoji(),
-// built once so Brand.Typography and Brand.Options share a cache.
+// Built once so Brand.Typography and Brand.Options share a cache.
 func jetbrainsEmojiTypography() Typography {
 	jetbrainsEmojiOnce.Do(func() {
 		jetbrainsEmojiTyp = jetbrainsMonoTypography().WithFaces(notocoloremoji.FontFace())
@@ -462,21 +316,8 @@ func jetbrainsEmojiTypography() Typography {
 	return jetbrainsEmojiTyp
 }
 
-// DefaultTypography is the canonical typography: Roboto throughout, at the
-// platform's sizes, weights and line heights. Code is Body's
-// metrics on Roboto Mono, Roboto's companion mono face; Faces carries
-// the twelve Roboto faces first — the default family for text that names no
-// typeface — then the four Roboto Mono faces Code resolves against.
-// DocumentHeadings is six bold stops stepped off Body for prose surfaces;
-// see [DocumentHeadingScale].
-//
-// Sixteen faces, and no symbol face: font/notosansmono is deliberately absent,
-// because Shaper's system fallback already covers what it carries and more.
-// Add it with WithFaces where there is no system to fall back on.
-//
-// No color-emoji face either: Noto Color Emoji is 9.9 MB and no golden
-// contains emoji. The live stream applies it through [EmojiTypography];
-// goldens stay on this value.
+// No color-emoji face: Noto Color Emoji is 9.9 MB and no golden contains
+// emoji.
 //
 // Treat it as read-only: a change to a package-level value changes it for
 // every consumer in the process. Copy and edit a value instead.
@@ -501,11 +342,8 @@ var DefaultTypography = Typography{
 	SmallSystemFont: TextStyle{Typeface: "Roboto", Weight: WeightRegular, Size: 11, LineHeight: 13},
 	EmptyStateLine:  TextStyle{Typeface: "Roboto", Weight: WeightRegular, Size: 28, LineHeight: 33},
 
-	// Code and the document headings take their rows in the reference's
-	// table "The role each style sets". Code is Body's 13 pt on the mono
-	// face. The document scale is Body's 13 pt times 1.6, 1.4, 1.25, 1.125,
-	// 1.0 and 0.875, an even step of about 1.13. The line heights are the
-	// recorded ones.
+	// Code and the document headings take their rows in the reference's table
+	// "The role each style sets". The line heights are the recorded ones.
 	Code: TextStyle{Typeface: "Roboto Mono", Weight: WeightRegular, Size: 13, LineHeight: 16},
 
 	DocumentHeadings: DocumentHeadingScale{
@@ -519,11 +357,8 @@ var DefaultTypography = Typography{
 
 	Faces: append(roboto.FontFaces(), robotomono.FontFaces()...),
 
-	// Allocated here, not lazily. Every consumer in the organization reaches
-	// this value through rx.Of(DefaultTypography), which snapshots it into the
-	// observable before any shaper call: a cache allocated on first use would
-	// be allocated into the snapshot's dying copy, and the process would be
-	// back to one shaper per emission. Giving the package value its cache up
-	// front is what makes every copy of it share one.
+	// Allocated here, not lazily: every consumer reaches this value through
+	// rx.Of(DefaultTypography), which snapshots it before any shaper call, so
+	// a cache allocated on first use would go into the snapshot's dying copy.
 	shapers: &shaperCache{},
 }

@@ -7,8 +7,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// AutoLightDark returns an Observable that emits a new Theme every minute.
-// Hours 7–17 (inclusive) use PlatformLight; all other hours use PlatformDark.
 func AutoLightDark() rx.Observable[Theme] {
 	return rx.Map(rx.Ticker(0, time.Minute), func(t time.Time) Theme {
 		platform := tokens.PlatformLight

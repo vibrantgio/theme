@@ -12,7 +12,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// textStyles returns every TextStyle field of typ by its field name.
 func textStyles(typ tokens.Typography) map[string]tokens.TextStyle {
 	out := map[string]tokens.TextStyle{}
 	v := reflect.ValueOf(typ)
@@ -45,8 +44,6 @@ func TestDefaultTypographyRolesComplete(t *testing.T) {
 	}
 }
 
-// TestDefaultTypographyCode pins the code style: Body's metrics on the mono
-// face.
 func TestDefaultTypographyCode(t *testing.T) {
 	code, body := tokens.DefaultTypography.Code, tokens.DefaultTypography.Body
 	if code.Typeface != "Roboto Mono" {
@@ -57,8 +54,6 @@ func TestDefaultTypographyCode(t *testing.T) {
 	}
 }
 
-// TestNoRoleHasTracking pins that a role adds no tracking: TextStyle has
-// no field to state one in.
 func TestNoRoleHasTracking(t *testing.T) {
 	for _, name := range []string{"Tracking", "LetterSpacing"} {
 		if _, ok := reflect.TypeOf(tokens.TextStyle{}).FieldByName(name); ok {
@@ -67,9 +62,8 @@ func TestNoRoleHasTracking(t *testing.T) {
 	}
 }
 
-// TestCodeAndDocumentHeadingsTakeTheirReferenceRows pins Code and each
-// document heading to its row in the reference's table "The role each
-// style sets" (reference/macos/controls.md). A role adds no tracking.
+// The rows are in the reference's table "The role each style sets"
+// (reference/macos/controls.md).
 func TestCodeAndDocumentHeadingsTakeTheirReferenceRows(t *testing.T) {
 	typ := tokens.DefaultTypography
 	rows := []struct {
@@ -98,11 +92,8 @@ func TestCodeAndDocumentHeadingsTakeTheirReferenceRows(t *testing.T) {
 	}
 }
 
-// TestSectionHeadingRolesTakeTheirReferenceRows pins the two section
-// heading roles to their rows in the reference's table "The role each style
-// sets" (reference/macos/controls.md): the grouped box's title at 13 pt and
-// the sidebar's section heading at 11 pt, both semibold, at the System font
-// row's and the Small system font row's line heights.
+// The rows are in the reference's table "The role each style sets"
+// (reference/macos/controls.md).
 func TestSectionHeadingRolesTakeTheirReferenceRows(t *testing.T) {
 	typ := tokens.DefaultTypography
 	rows := []struct {
@@ -127,9 +118,7 @@ func TestSectionHeadingRolesTakeTheirReferenceRows(t *testing.T) {
 	}
 }
 
-// TestPlatformTextStyleRolesTakeTheirRecordedRows pins each platform text
-// style role to the size, weight and line height that AppKit reports on
-// macOS 26.5.2. Each role takes the type set's typeface.
+// The rows are what AppKit reports on macOS 26.5.2.
 func TestPlatformTextStyleRolesTakeTheirRecordedRows(t *testing.T) {
 	typ := tokens.DefaultTypography
 	rows := []struct {
@@ -166,10 +155,8 @@ func TestPlatformTextStyleRolesTakeTheirRecordedRows(t *testing.T) {
 	}
 }
 
-// TestDocumentHeadingScaleIsComplete: the scale is a type role like any
-// other, so every stop names a face and carries a size, a weight and a line
-// height. A zero stop would silently fall back to the shaper's defaults on a
-// prose surface.
+// A zero stop would silently fall back to the shaper's defaults on a prose
+// surface.
 func TestDocumentHeadingScaleIsComplete(t *testing.T) {
 	for level := 1; level <= 6; level++ {
 		style := tokens.DefaultTypography.DocumentHeadings.Level(level)
@@ -188,9 +175,6 @@ func TestDocumentHeadingScaleIsComplete(t *testing.T) {
 	}
 }
 
-// TestDocumentHeadingScaleProportions pins the scale to the body role it is
-// stepped off: level 1 at 1.6 times Body, level 2 at 1.4, level 5 at the
-// reading size itself and level 6 just under it.
 func TestDocumentHeadingScaleProportions(t *testing.T) {
 	body := tokens.DefaultTypography.Body.Size
 	want := []struct {
@@ -208,10 +192,8 @@ func TestDocumentHeadingScaleProportions(t *testing.T) {
 	}
 }
 
-// TestDocumentHeadingScaleStepsEvenly is the complaint the scale exists to
-// answer: adjacent levels a reader cannot rank. Every step down must be a
-// real one, and no step may be so much smaller than its neighbours that the
-// pair it separates reads as one level.
+// Adjacent levels a reader cannot rank are the complaint the scale exists to
+// answer.
 func TestDocumentHeadingScaleStepsEvenly(t *testing.T) {
 	scale := tokens.DefaultTypography.DocumentHeadings
 	var steps []float32
@@ -235,10 +217,6 @@ func TestDocumentHeadingScaleStepsEvenly(t *testing.T) {
 	}
 }
 
-// TestDocumentHeadingScaleIsBoldThroughout: by the bottom of the scale there
-// is no size difference left to mark a heading, so weight carries it, and a
-// weight that fades with the level would end in steps indistinguishable from
-// the paragraph under them.
 func TestDocumentHeadingScaleIsBoldThroughout(t *testing.T) {
 	for level := 1; level <= 6; level++ {
 		if got := tokens.DefaultTypography.DocumentHeadings.Level(level).Weight; got != tokens.WeightBold {
@@ -247,9 +225,6 @@ func TestDocumentHeadingScaleIsBoldThroughout(t *testing.T) {
 	}
 }
 
-// TestDocumentHeadingScaleLevelAddressesTheIndex: Level(n) is the scale's
-// only documented accessor, so it must agree with the index it wraps and
-// reject a level that is not one of the six.
 func TestDocumentHeadingScaleLevelAddressesTheIndex(t *testing.T) {
 	scale := tokens.DefaultTypography.DocumentHeadings
 	for level := 1; level <= 6; level++ {
@@ -269,16 +244,9 @@ func TestDocumentHeadingScaleLevelAddressesTheIndex(t *testing.T) {
 	}
 }
 
-// TestDefaultShaperResolvesRobotoEveryWeight shapes text through the pinned
-// shaper for every distinct weight the default typography names. It uses
-// DeterministicShaper rather than Shaper deliberately: with system fonts off,
-// only the Roboto collection can answer, so glyphs coming back at all proves
-// Roboto resolved rather than proving this machine owns some other face.
-// Different total advances between regular, medium and bold then prove the
-// weights resolve to distinct faces rather than collapsing onto one. Medium
-// is shaped for Caption2's recorded 510, which resolves to the medium face.
-// Roboto has no semibold face, so the section headings' 600 shapes to the
-// bold face's advance.
+// With system fonts off, only the Roboto collection can answer, so glyphs
+// coming back prove Roboto resolved. Roboto has no semibold face, so the
+// section headings' 600 shapes to the bold face's advance.
 func TestDefaultShaperResolvesRobotoEveryWeight(t *testing.T) {
 	typ := tokens.DefaultTypography
 	weights := map[int]bool{tokens.WeightMedium: true}
@@ -336,10 +304,8 @@ func TestDefaultShaperResolvesRobotoEveryWeight(t *testing.T) {
 	}
 }
 
-// shapeRun shapes one string through the pinned shaper in the given font and
-// returns its total advance and glyph IDs. A Gio GlyphID packs the face index
-// the glyph resolved to, so identical strings shaped by different faces yield
-// different ID sequences — face identity, not just metrics.
+// A Gio GlyphID packs the face index the glyph resolved to, so identical
+// strings shaped by different faces yield different ID sequences.
 func shapeRun(t *testing.T, f font.Font) (fixed.Int26_6, []text.GlyphID) {
 	t.Helper()
 	shaper := tokens.DefaultTypography.DeterministicShaper()
@@ -372,15 +338,9 @@ func idsEqual(a, b []text.GlyphID) bool {
 	return true
 }
 
-// TestDefaultShaperResolvesRobotoMono asserts the pinned shaper resolves the
-// mono face at every weight and style the markdown/highlight path shapes —
-// normal and bold, upright and italic. System fonts are off, so glyphs coming
-// back at all proves the collection resolved the
-// request; a mono advance differing from proportional Roboto's for the same
-// string proves "Roboto Mono" did not fall back to Roboto;
-// and pairwise-distinct glyph-ID sequences prove the four requests resolve to
-// four distinct faces — a mono italic keeps the upright's fixed pitch, so
-// advances alone could not tell them apart.
+// System fonts are off, so glyphs coming back prove the collection resolved
+// the request. A mono italic keeps the upright's fixed pitch, so the glyph
+// IDs and not the advances tell the four faces apart.
 func TestDefaultShaperResolvesRobotoMono(t *testing.T) {
 	combos := []struct {
 		name string
@@ -415,12 +375,8 @@ func TestDefaultShaperResolvesRobotoMono(t *testing.T) {
 	}
 }
 
-// symbolProbes are characters outside Roboto's and Roboto Mono's coverage that
-// real text genuinely contains — U+2193 is the one that exposed the defect,
-// emitted by a language model into a conversation and drawn as tofu in both
-// appearances. They are deliberately never rendered into a golden image: the
-// face that serves them is machine-dependent under the default shaper, which
-// is exactly what a golden cannot pin.
+// Roboto and Roboto Mono do not hold these characters. No golden draws them:
+// the face that serves them is machine-dependent under the default shaper.
 var symbolProbes = []struct {
 	name string
 	r    rune
@@ -438,18 +394,13 @@ var symbolProbes = []struct {
 	{"circled plus", '⊕'},
 }
 
-// Roboto itself carries ≠ ≤ ≈ ∞ − × · … ° ± — measured, not assumed — so those
-// are not probes: they resolve with the collection pinned and prove nothing
-// about fallback either way.
+// Roboto itself carries ≠ ≤ ≈ ∞ − × · … ° ± — measured, not assumed — so
+// those are not probes: they resolve with the collection pinned and prove
+// nothing about fallback.
 
-// resolvedGlyph shapes exactly one rune and reports the glyph it resolved to.
-//
-// A Gio GlyphID packs the face index, the ppem and the font's own glyph ID
-// into one 64-bit value, glyph ID in the low 32 bits — see newGlyphID in
-// gioui.org/text. Glyph ID 0 is .notdef, the missing-glyph box: a shaper that
-// found no face for a rune still returns a glyph, and this is how it says so.
-// Asking for the glyph rather than for pixels is the whole point — it answers
-// "did this resolve to a real face?" without depending on what that face draws.
+// Glyph ID 0 is .notdef, the missing-glyph box: a shaper that found no face
+// for a rune still returns a glyph. A Gio GlyphID holds the glyph ID in its
+// low 32 bits, see newGlyphID in gioui.org/text.
 func resolvedGlyph(t *testing.T, shaper *text.Shaper, r rune) (gid uint32, faceIdx int) {
 	t.Helper()
 	shaper.LayoutString(text.Parameters{
@@ -464,10 +415,9 @@ func resolvedGlyph(t *testing.T, shaper *text.Shaper, r rune) (gid uint32, faceI
 	return uint32(g.ID), int(uint64(g.ID) >> 48)
 }
 
-// TestShapersAreCachedApart asserts the two configurations do not hand back
-// each other's shaper. It keeps a second configuration from quietly aliasing
-// the first — a golden test would then inherit the system fallback it exists
-// to avoid, and pass everywhere until the machine changed.
+// A second configuration that aliased the first would give a golden test the
+// system fallback it exists to avoid, and it would pass until the machine
+// changed.
 func TestShapersAreCachedApart(t *testing.T) {
 	// WithFaces() with nothing to add is the copy whose caches are known
 	// empty; a plain copy of the package variable may already carry shapers
@@ -492,8 +442,6 @@ func TestShapersAreCachedApart(t *testing.T) {
 		t.Error("built pinned-first, the two configurations aliased")
 	}
 
-	// And a copy with empty caches builds its own pair, sharing neither with
-	// the value it came from.
 	fresh := typ.WithFaces()
 	if fresh.Shaper() == fallback || fresh.DeterministicShaper() == pinned {
 		t.Error("a copy with cleared caches inherited the original's shapers")
@@ -506,18 +454,9 @@ func TestShapersAreCachedApart(t *testing.T) {
 	}
 }
 
-// TestShaperCacheSurvivesCopying reproduces what an observable emission does
-// to a Typography and asserts the cache survives it.
-//
-// A consumer reaches the theme's shaper by pulling a tokens.Typography out of
-// an emission into a local and calling typ.Shaper(). Both accessors take
-// pointer receivers and cache into the receiver, so a cache held in the
-// struct itself would be written into a local that dies at the end of the map
-// function and rebuilt, from sixteen embedded faces plus the platform's font
-// list, on the very next emission. Holding the Typography in a variable and
-// calling twice does not exercise that, which is why the copies below are
-// made from one source, the way a broadcast hands the same value to every
-// subscriber. Every one of them must name the same shaper.
+// A cache held in the struct would be written into a local that dies at the
+// end of the map function. The copies are made from one source, the way a
+// broadcast hands the same value to every subscriber.
 func TestShaperCacheSurvivesCopying(t *testing.T) {
 	source := tokens.DefaultTypography.WithFaces()
 
@@ -545,7 +484,6 @@ func TestShaperCacheSurvivesCopying(t *testing.T) {
 		t.Error("the source did not see the shaper its copy built")
 	}
 
-	// A copy taken *after* the shaper exists must see it too.
 	if late := source; late.Shaper() != want {
 		t.Error("a copy taken after the first call built a second fallback shaper")
 	}
@@ -586,10 +524,6 @@ func TestShaperCacheSurvivesCopying(t *testing.T) {
 	}
 }
 
-// TestDefaultTypographySharesOneShaper asserts the property the whole fix
-// exists for, at the value the whole organization actually uses: every
-// component reading rx.Of(tokens.DefaultTypography) gets one process-wide
-// shaper per configuration, not one per emission.
 func TestDefaultTypographySharesOneShaper(t *testing.T) {
 	// Two independent snapshots of the package value, as two components'
 	// theme wiring would take them.
@@ -606,11 +540,8 @@ func TestDefaultTypographySharesOneShaper(t *testing.T) {
 	}
 }
 
-// TestDeterministicShaperPinsTheCollection asserts the pinned shaper really is
-// pinned: every symbol probe resolves to .notdef, because no face in the
-// default collection carries it and system fonts are off. If this test starts
-// passing glyphs back, the deterministic configuration has stopped being
-// deterministic and every golden in the organization is machine-dependent.
+// If this test starts passing glyphs back, the deterministic configuration
+// has stopped being deterministic and every golden is machine-dependent.
 func TestDeterministicShaperPinsTheCollection(t *testing.T) {
 	typ := tokens.DefaultTypography
 	shaper := typ.DeterministicShaper()
@@ -628,15 +559,8 @@ func TestDeterministicShaperPinsTheCollection(t *testing.T) {
 	}
 }
 
-// TestSymbolFaceResolvesSymbols is the resolution assertion the symbol face
-// exists for: pinned collection, system fonts off, optional face appended, and
-// every probe comes back as a real glyph from that face. It is machine-
-// independent by construction — nothing here reads a font off the host — which
-// is what lets a component that legitimately draws an arrow stay testable.
-//
-// The import is test-only on purpose. theme must not link 596 KB of symbol
-// face into every application that imports tokens, which is why the face is
-// not in DefaultTypography.Faces and why WithFaces exists instead.
+// The import is test-only on purpose: theme must not link 596 KB of symbol
+// face into every application that imports tokens.
 func TestSymbolFaceResolvesSymbols(t *testing.T) {
 	typ := tokens.DefaultTypography.WithFaces(notosansmono.FontFace())
 	shaper := typ.DeterministicShaper()
@@ -661,12 +585,9 @@ func TestSymbolFaceResolvesSymbols(t *testing.T) {
 	}
 }
 
-// TestDefaultShaperFallsBackToSystemFonts asserts the reversal itself: the
-// default shaper resolves characters no embedded face carries, by reaching the
-// platform's fonts. This is the one test here that depends on the host, so it
-// says so — and it separates "system fallback is disabled", which is the
-// defect, from "this host has no fonts to fall back to", which is not our bug
-// and is what a scratch container looks like.
+// This is the one test here that depends on the host. It separates "system
+// fallback is disabled", the defect, from "this host has no fonts to fall
+// back to", which is what a scratch container looks like.
 func TestDefaultShaperFallsBackToSystemFonts(t *testing.T) {
 	// The probe for the host itself: a shaper with no collection at all can
 	// only draw what the system provides.
@@ -688,8 +609,7 @@ func TestDefaultShaperFallsBackToSystemFonts(t *testing.T) {
 		t.Errorf("the default shaper resolved none of the %d symbol probes on a host that has fonts; "+
 			"system fallback is off and every application draws tofu", len(symbolProbes))
 	}
-	// U+2193 is the character that exposed the defect. A host with fonts at
-	// all carries a down arrow.
+	// A host with fonts at all carries a down arrow.
 	if gid, faceIdx := resolvedGlyph(t, shaper, '↓'); gid == 0 {
 		t.Error("U+2193 ↓ still shapes to the missing-glyph glyph through the default shaper")
 	} else if faceIdx < len(typ.Faces) {
@@ -698,8 +618,6 @@ func TestDefaultShaperFallsBackToSystemFonts(t *testing.T) {
 	}
 }
 
-// TestWithFacesCopies asserts WithFaces leaves the receiver alone — including
-// its already built shapers — and hands back a value whose caches are its own.
 // A copy that inherited the narrower shaper would append a face and change
 // nothing, silently.
 func TestWithFacesCopies(t *testing.T) {
@@ -721,20 +639,15 @@ func TestWithFacesCopies(t *testing.T) {
 		t.Error("WithFaces disturbed the receiver's cached shaper")
 	}
 
-	// No aliasing of the backing array: appending to one must not be visible
-	// in the other.
 	if &base.Faces[0] == &wide.Faces[0] && cap(base.Faces) > baseFaces {
 		t.Error("the copy shares the receiver's backing array")
 	}
 
-	// WithFaces with nothing to add is a legal copy, not a no-op alias.
 	if plain := base.WithFaces(); len(plain.Faces) != baseFaces {
 		t.Errorf("WithFaces() with no faces gave %d faces, want %d", len(plain.Faces), baseFaces)
 	}
 }
 
-// TestCodeFaceAppliesJetBrainsMono: naming the face restyles Code and
-// appends the four JetBrains faces; Roboto and Roboto Mono stay.
 func TestCodeFaceAppliesJetBrainsMono(t *testing.T) {
 	def := tokens.DefaultTypography
 	got := tokens.CodeFace("JetBrains Mono")
@@ -767,9 +680,8 @@ func TestCodeFaceAppliesJetBrainsMono(t *testing.T) {
 	}
 }
 
-// TestCodeFaceFallsBackToRobotoMono: empty, the default name, and junk
-// are the same answer — DefaultTypography itself, so the shared cache
-// is the one goldens already pin.
+// The answer is DefaultTypography itself, so the shared cache is the one
+// goldens already pin.
 func TestCodeFaceFallsBackToRobotoMono(t *testing.T) {
 	def := tokens.DefaultTypography
 	for _, name := range []string{"", "Roboto Mono", "Comic Sans", "jetbrains mono"} {
@@ -786,8 +698,6 @@ func TestCodeFaceFallsBackToRobotoMono(t *testing.T) {
 	}
 }
 
-// TestCodeFaceSharesOneJetBrainsShaper: two snapshots of the applied
-// face share a cache, the way two snapshots of DefaultTypography do.
 func TestCodeFaceSharesOneJetBrainsShaper(t *testing.T) {
 	first := tokens.CodeFace("JetBrains Mono")
 	second := tokens.CodeFace("JetBrains Mono")
@@ -802,8 +712,6 @@ func TestCodeFaceSharesOneJetBrainsShaper(t *testing.T) {
 	}
 }
 
-// TestWithCodeFaceAppendsJetBrainsToTheReceiver: the method applies the
-// name to any Typography, not only the default.
 func TestWithCodeFaceAppendsJetBrainsToTheReceiver(t *testing.T) {
 	base := tokens.DefaultTypography.WithFaces()
 	got := base.WithCodeFace("JetBrains Mono")
@@ -821,8 +729,6 @@ func TestWithCodeFaceAppendsJetBrainsToTheReceiver(t *testing.T) {
 	}
 }
 
-// TestIsCodeFaceNamesTheTwoFaces an application can offer: exactly those,
-// and nothing a person typed by hand.
 func TestIsCodeFaceNamesTheTwoFaces(t *testing.T) {
 	for _, name := range []string{"Roboto Mono", "JetBrains Mono"} {
 		if !tokens.IsCodeFace(name) {
@@ -836,9 +742,6 @@ func TestIsCodeFaceNamesTheTwoFaces(t *testing.T) {
 	}
 }
 
-// TestDefaultShaperResolvesJetBrainsMono: the applied face's pinned
-// shaper resolves all four JetBrains requests to distinct faces, and
-// none of them collapse onto Roboto Mono.
 func TestDefaultShaperResolvesJetBrainsMono(t *testing.T) {
 	typ := tokens.CodeFace("JetBrains Mono")
 	combos := []struct {
@@ -870,10 +773,6 @@ func TestDefaultShaperResolvesJetBrainsMono(t *testing.T) {
 	}
 }
 
-// TestEmojiTypographyResolvesGrin: the live default's pinned shaper
-// serves 😀 from the appended face, and Latin stays on Roboto. This is
-// the collection LiveTheme emits; DefaultTypography stays tofu so
-// goldens do not move.
 func TestEmojiTypographyResolvesGrin(t *testing.T) {
 	typ := tokens.EmojiTypography()
 	shaper := typ.DeterministicShaper()
@@ -895,8 +794,6 @@ func TestEmojiTypographyResolvesGrin(t *testing.T) {
 	}
 }
 
-// TestCodeFaceWithEmojiKeepsJetBrainsAndResolvesGrin: applying the
-// emoji face on top of a named code face must not restyle Code.
 func TestCodeFaceWithEmojiKeepsJetBrainsAndResolvesGrin(t *testing.T) {
 	typ := tokens.CodeFace("JetBrains Mono").WithEmoji()
 	if typ.Code.Typeface != "JetBrains Mono" {
@@ -914,9 +811,6 @@ func TestCodeFaceWithEmojiKeepsJetBrainsAndResolvesGrin(t *testing.T) {
 	}
 }
 
-// TestWithEmojiKeepsTheSharedCache: a second WithEmoji on a collection
-// that already has the face is the receiver, and DefaultTypography.
-// WithEmoji is the EmojiTypography singleton.
 func TestWithEmojiKeepsTheSharedCache(t *testing.T) {
 	live := tokens.EmojiTypography()
 	if again := live.WithEmoji(); again.Shaper() != live.Shaper() {
@@ -938,8 +832,6 @@ func TestWithEmojiKeepsTheSharedCache(t *testing.T) {
 	}
 }
 
-// shapeRunThrough is shapeRun against an explicit Typography, so a test
-// can pin a collection other than DefaultTypography.
 func shapeRunThrough(t *testing.T, typ tokens.Typography, f font.Font) (fixed.Int26_6, []text.GlyphID) {
 	t.Helper()
 	shaper := typ.DeterministicShaper()
@@ -960,9 +852,6 @@ func shapeRunThrough(t *testing.T, typ tokens.Typography, f font.Font) (fixed.In
 	return advance, ids
 }
 
-// A window's Shapers gives one shaper for each theme value, and that
-// shaper is not the source's or another window's. Other faces get another
-// shaper.
 func TestShapersGiveAWindowAShaperOfItsOwn(t *testing.T) {
 	var main, settings tokens.Shapers
 	first := settings.Of(tokens.DefaultTypography)

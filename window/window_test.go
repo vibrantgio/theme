@@ -16,8 +16,6 @@ import (
 	"github.com/vibrantgio/theme/window"
 )
 
-// collect subscribes to obs synchronously and returns all emitted values.
-// Mirrors the helper used elsewhere in the theme/components test suites.
 func collect[T any](obs rx.Observable[T]) ([]T, error) {
 	var out []T
 	err := obs.Subscribe(context.Background(), func(v T, _ error, done bool) {
@@ -28,10 +26,6 @@ func collect[T any](obs rx.Observable[T]) ([]T, error) {
 	return out, err
 }
 
-// lightTheme and darkTheme are the two distinct themes the isolation
-// test launches its windows with. They differ in their Platform stream's
-// emitted ColorTokens (DefaultLight vs DefaultDark), which is the
-// observable property the test asserts each window keeps to itself.
 func lightTheme() theme.Theme {
 	return theme.Theme{
 		Platform:   rx.Of(tokens.PlatformLight),
@@ -54,31 +48,15 @@ func darkTheme() theme.Theme {
 	}
 }
 
-// TestPerWindowThemeIsolation: two windows
-// constructed with different themes maintain isolated theme streams. The
-// build callback handed to each [window.Window] sees only that window's
-// theme; the colour tokens consumed by window A's layers are exactly
-// the ones threaded into window A and never the ones threaded into B.
-//
-// The test does not invoke [Window.Render] — that would call
-// [mvu.Window.Render] which blocks on Gio's OS event loop and requires
-// app.Main() plus a real display. The contract under test is the
-// theme→layers binding the wrapper enforces, not the Gio loop. Two
-// [window.Window] instances are "launched" in the contract sense: each
-// is constructed with its own theme observable and the build callback
-// captures what it sees.
+// The test does not invoke [Window.Render]: that would call
+// [mvu.Window.Render], which blocks on Gio's OS event loop and requires
+// app.Main() plus a real display.
 func TestPerWindowThemeIsolation(t *testing.T) {
-	// The mvu.Window pointer is unused in this test. Passing nil makes
-	// the dependency on the event loop explicit — the build callback
-	// never reads it, and the wrapper's Render method (which would) is
-	// not exercised here.
+	// Nil makes the dependency on the event loop explicit: the build callback
+	// never reads the mvu.Window.
 	winA := window.New(nil, rx.Of(lightTheme()))
 	winB := window.New(nil, rx.Of(darkTheme()))
 
-	// Each build callback captures the colour tokens its window's theme
-	// emits. The capture happens through the layer pipeline a real app
-	// would build (theme → Platform → layout.Widget), so the assertion is
-	// that the wrapper threaded the right theme into the right window.
 	var capturedA, capturedB []tokens.PlatformColors
 	captureColors := func(dst *[]tokens.PlatformColors) func(rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 		return func(themeObs rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
@@ -95,9 +73,9 @@ func TestPerWindowThemeIsolation(t *testing.T) {
 		}
 	}
 
-	// build(w.Theme) is what (*Window).Render does internally. Calling
-	// it directly here lets us drive the layer observables to completion
-	// without entering mvu's event loop.
+	// build(w.Theme) is what (*Window).Render does internally. Calling it
+	// directly drives the layer observables to completion without entering
+	// mvu's event loop.
 	layersA := captureColors(&capturedA)(winA.Theme)
 	layersB := captureColors(&capturedB)(winB.Theme)
 
@@ -115,9 +93,6 @@ func TestPerWindowThemeIsolation(t *testing.T) {
 		t.Errorf("window B captured colours: got %+v, want [PlatformDark]", capturedB)
 	}
 
-	// Cross-window isolation: A must never have seen B's colour, and
-	// vice versa. This is the property "different themes... isolation"
-	// in the milestone Measurable.
 	for _, c := range capturedA {
 		if c == tokens.PlatformDark {
 			t.Errorf("window A leaked window B's PlatformDark colour: %+v", capturedA)
@@ -130,20 +105,14 @@ func TestPerWindowThemeIsolation(t *testing.T) {
 	}
 }
 
-// TestThemeFieldIsTheArgument is a regression guard for the wrapper
-// contract: New must store the supplied observable on the Theme field
-// without substitution. If a future refactor wraps or transforms the
-// argument, the per-window override claim breaks because two windows
-// constructed with the same upstream observable would no longer share
-// it (or, worse, two windows with different observables would share a
-// transformed cache).
+// If New wrapped or transformed the argument, two windows built with one
+// upstream observable would no longer share it, or two windows with different
+// observables would share a transformed cache.
 func TestThemeFieldIsTheArgument(t *testing.T) {
 	want := rx.Of(lightTheme())
 	w := window.New(nil, want)
-	// rx.Observable is a function type; comparing function identities
-	// across the boundary would require reflect, but a value-level
-	// equality check is enough here: emitting from `want` and from
-	// `w.Theme` must yield the same single emission.
+	// rx.Observable is a function type, so the test compares emissions and
+	// not identities.
 	gotThemes, err := collect(w.Theme)
 	if err != nil {
 		t.Fatalf("collect Theme: %v", err)
@@ -164,8 +133,6 @@ func TestThemeFieldIsTheArgument(t *testing.T) {
 	}
 }
 
-// TestEveryLayerLaysOutOnTheWindowBackground: OnWindowBackground hands each
-// layer the window background of the theme's scheme as its fill.
 func TestEveryLayerLaysOutOnTheWindowBackground(t *testing.T) {
 	for _, tc := range []struct {
 		name string

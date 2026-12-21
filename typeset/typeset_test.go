@@ -19,33 +19,26 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// specimen carries an ascender, a descender and digits, so the text box is the
-// widest a Latin run gets and the correction cannot be an artefact of a string
-// that happens to sit inside x-height.
+// An ascender, a descender and digits make the text box the widest a Latin
+// run gets, so the correction cannot be an artefact of a string that sits
+// inside x-height.
 const specimen = "Il1 Wm gj 018"
 
-// arrowed is the specimen plus two runes no Roboto face carries, so the line
-// it shapes to holds a run from a second face. That is the case the natural
-// line has to be measured from the text for: Gio takes a line's ascent as the
-// maximum over its runs, so this line is taller than the primary face alone.
+// No Roboto face carries the two arrows, so the line holds a run from a
+// second face. Gio takes a line's ascent as the maximum over its runs, so
+// this line is taller than the primary face alone.
 const arrowed = "Il1 Wm gj 018 →←"
 
-// pinned is the shaper every test here draws with: the default faces, system
-// fonts off, so a machine with a different font set cannot change a
-// measurement.
+// System fonts are off, so a machine with a different font set cannot change
+// a measurement.
 func pinned() *text.Shaper { return tokens.DefaultTypography.DeterministicShaper() }
 
-// fallbackShaper is pinned's counterpart for the mixed-face measurements: the
-// default faces plus the optional symbol face, still with system fonts off, so
-// an arrow resolves to a real face on every machine rather than to whatever
-// the platform happens to own. It stands in for the fallback that applications
-// get from the system.
+// It stands in for the fallback that applications get from the system, with
+// system fonts off, so an arrow resolves to a real face on every machine.
 //
-// It returns the style to draw with as well, because that style must ask for a
-// weight the fallback face has. Gio matches a fallback by weight and Noto Sans
-// Mono ships Regular alone, so a stated Medium does not reach it: at
-// Medium the arrow shapes to Roboto's missing-glyph box and the line stays the
-// primary face's height, which would make these tests measure nothing.
+// Gio matches a fallback by weight and Noto Sans Mono ships Regular alone, so
+// the style asks for Regular: at Medium the arrow shapes to Roboto's
+// missing-glyph box and the line stays the primary face's height.
 //
 // The style's line height is 24 dp, not SystemFont's 16: the mixed line
 // stands 18 px tall at 13 dp, so a 16 dp box has no leading to correct.
@@ -57,8 +50,8 @@ func fallbackShaper() (*text.Shaper, tokens.TextStyle) {
 	return typ.DeterministicShaper(), style
 }
 
-// gtx returns a layout context at 1 px per dp and per sp, so every measured px
-// below is also the dp figure a role names.
+// 1 px per dp and per sp, so every measured px below is also the dp figure a
+// role names.
 func gtx(ops *op.Ops, maxX int) layout.Context {
 	return layout.Context{
 		Ops:         ops,
@@ -67,7 +60,6 @@ func gtx(ops *op.Ops, maxX int) layout.Context {
 	}
 }
 
-// measure lays txt out in style on one line and returns the box height.
 func measure(t *testing.T, g layout.Context, sh *text.Shaper, style tokens.TextStyle, txt string) int {
 	t.Helper()
 	return typeset.Layout(g, sh, typeset.Label(style, 1), typeset.Font(style, font.Normal),
@@ -80,16 +72,11 @@ func styleAt(lineHeight float32) tokens.TextStyle {
 	return s
 }
 
-// TestLineHeightChangesSingleLineHeight is the assertion the organization did
-// not have. tokens.TextStyle.LineHeight is documented to reach the shaper, and
-// it does — but through widget.Label alone it cannot move a single-line label
-// by one pixel, because gioui.org/text spends the line height on the gap to
-// the next line and a MaxLines:1 label has no next line. Measured before
-// typeset existed: 17 px at line height 0, 20, 32 and 64 alike.
-//
-// This test fails against that behaviour, which is the point of it. If someone
-// unwires typeset.Layout back to widget.Label.Layout, every height below
-// collapses to the same number and this test says so before a golden does.
+// Through widget.Label alone the line height cannot move a single-line label
+// by one pixel, because gioui.org/text uses it on the gap to the next line:
+// 17 px at line height 0, 20, 32 and 64 alike. If typeset.Layout is unwired
+// back to widget.Label.Layout, every height below collapses to the same
+// number.
 func TestLineHeightChangesSingleLineHeight(t *testing.T) {
 	var ops op.Ops
 	g := gtx(&ops, 1<<20)
@@ -110,12 +97,8 @@ func TestLineHeightChangesSingleLineHeight(t *testing.T) {
 	}
 }
 
-// TestLineHeightBelowNaturalLineIsFloored pins the one case where two line
-// heights legitimately agree, with the reason beside it: a line height smaller
-// than the face's own ascent-plus-descent has no leading to distribute, and
-// typeset does not shrink a line box below its glyphs. SystemFont at 13 dp
-// measures 17 px, so 8 and 12 both come back as 17 — not because the property
-// was dropped, but because there is nothing to add.
+// A line box is not shrunk below its glyphs: SystemFont at 13 dp measures 17
+// px, so 8 and 12 both come back as 17.
 func TestLineHeightBelowNaturalLineIsFloored(t *testing.T) {
 	var ops op.Ops
 	g := gtx(&ops, 1<<20)
@@ -132,11 +115,6 @@ func TestLineHeightBelowNaturalLineIsFloored(t *testing.T) {
 	}
 }
 
-// TestWrappedLinesGetWholeLineBoxes checks the correction is a deficit added
-// once rather than a floor applied per line: wrapped text must come back at a
-// whole multiple of the line height, which is what a CSS engine gives the same
-// text and what Gio alone does not — it leaves the first line short by
-// lineHeight − naturalLine and so lands between multiples.
 func TestWrappedLinesGetWholeLineBoxes(t *testing.T) {
 	var ops op.Ops
 	g := gtx(&ops, 60) // narrow enough to wrap the specimen
@@ -157,11 +135,8 @@ func TestWrappedLinesGetWholeLineBoxes(t *testing.T) {
 	}
 }
 
-// TestUncorrectedLabelStillReportsForeground records the behaviour typeset
-// wraps, so that the reason this package exists stays measured rather than
-// remembered. If a future gioui.org gives the first line its whole line
-// box, this test is the one that fails, and typeset.Layout's deficit
-// becomes zero on its own.
+// If a future gioui.org gives the first line its whole line box, this test is
+// the one that fails, and typeset.Layout's deficit becomes zero on its own.
 func TestUncorrectedLabelStillReportsForeground(t *testing.T) {
 	var ops op.Ops
 	g := gtx(&ops, 1<<20)
@@ -181,9 +156,6 @@ func TestUncorrectedLabelStillReportsForeground(t *testing.T) {
 	}
 }
 
-// TestLabelKeepsCallerFields checks typeset.Label only fills in the line
-// height: everything else a caller sets on the returned value must survive,
-// since the call sites set Alignment and MaxLines on it.
 func TestLabelKeepsCallerFields(t *testing.T) {
 	style := styleAt(20)
 	lbl := typeset.Label(style, 3)
@@ -199,8 +171,6 @@ func TestLabelKeepsCallerFields(t *testing.T) {
 	}
 }
 
-// TestFontFallbackWeight pins Font's two-way weight rule: the style wins when
-// it names a weight, the draw site's fallback wins when it does not.
 func TestFontFallbackWeight(t *testing.T) {
 	styled := typeset.Font(tokens.DefaultTypography.Headline, font.Normal)
 	if want := tokens.FontWeight(tokens.WeightBold); styled.Weight != want {
@@ -219,11 +189,9 @@ func TestFontFallbackWeight(t *testing.T) {
 	}
 }
 
-// TestBaselineMovesWithTheLowerHalf checks the baseline is reported against
-// the new bottom edge. Dimensions.Baseline is measured up from the bottom, so
-// it must grow by the leading added below the text and not by the whole
-// deficit — otherwise every layout.Flex aligned on Baseline would drift by
-// half a line.
+// Dimensions.Baseline is measured up from the bottom, so it must grow by the
+// leading added below the text and not by the whole deficit, or every
+// layout.Flex aligned on Baseline would drift by half a line.
 func TestBaselineMovesWithTheLowerHalf(t *testing.T) {
 	var ops op.Ops
 	g := gtx(&ops, 1<<20)
@@ -244,14 +212,6 @@ func TestBaselineMovesWithTheLowerHalf(t *testing.T) {
 	}
 }
 
-// TestMixedFaceLineLandsOnItsLineHeight is the assertion the empty-string probe
-// could not make. The probe measured the primary face's ascent and descent, but
-// Gio takes a line's ascent as the maximum over that line's runs, so a line
-// carrying a fallback run is taller than the probe and the deficit was computed
-// against the wrong baseline. Measured before this was fixed: 23 px on a role
-// that declares 20 — and theme/export writes `line-height: 20` for the same
-// role, so the two surfaces disagreed for exactly the characters the fallback
-// exists to serve.
 func TestMixedFaceLineLandsOnItsLineHeight(t *testing.T) {
 	var ops op.Ops
 	g := gtx(&ops, 1<<20)
@@ -274,10 +234,6 @@ func TestMixedFaceLineLandsOnItsLineHeight(t *testing.T) {
 	}
 }
 
-// TestMixedFaceWrappedLinesGetWholeLineBoxes is TestWrappedLinesGetWholeLineBoxes
-// under the fallback, where the deficit measured off a probe went wrong by the
-// difference between two faces: the wrapped mixed-face run came back 41 px on a
-// 20 px line height, which is not a multiple of anything.
 func TestMixedFaceWrappedLinesGetWholeLineBoxes(t *testing.T) {
 	var ops op.Ops
 	g := gtx(&ops, 60) // narrow enough to wrap
@@ -297,13 +253,6 @@ func TestMixedFaceWrappedLinesGetWholeLineBoxes(t *testing.T) {
 	}
 }
 
-// TestResultFitsTheCallersConstraints pins the resolution of the constraint
-// double-count. widget.Label constrains its own result, so adding the deficit
-// on top of that reported more than the caller's slot whenever Min.Y was set —
-// which is every Flexed child of a vertical layout.Flex. The org's components
-// dodged it by zeroing Constraints.Min first, which was convention and not
-// contract. Layout now constrains the corrected size instead, so the contract
-// is the one every other Gio component keeps.
 func TestResultFitsTheCallersConstraints(t *testing.T) {
 	var ops op.Ops
 	sh := pinned()
@@ -320,15 +269,8 @@ func TestResultFitsTheCallersConstraints(t *testing.T) {
 	}
 }
 
-// TestFloorCentresTheForeground pins where the text sits under a Min.Y
-// floor, via the baseline: Dimensions.Baseline is measured up from the
-// bottom, so with the glyphs fixed it names the text's vertical position
-// exactly. Three cases: no floor, a floor below the line box (which must
-// change nothing), and a floor above it — layout.Flex hands an exact cell
-// height down as a minimum, so this is every label in an exact-height row.
-// The surplus splits half above (rounded down) and half below; left to
-// widget.Label it would all land below and the text would pin to the top of
-// the cell.
+// Dimensions.Baseline is measured up from the bottom, so with the glyphs
+// fixed it names the text's vertical position exactly.
 func TestFloorCentresTheForeground(t *testing.T) {
 	var ops op.Ops
 	sh := pinned()
@@ -360,11 +302,6 @@ func TestFloorCentresTheForeground(t *testing.T) {
 	}
 }
 
-// TestFloorCentresOnTheUncorrectedPathsToo pins that the floor split is not
-// tied to the line-box correction: a label with no line height of its own,
-// and one whose LineHeightScale asks for face-relative height, take the
-// correction's no-op path — and must still centre in an exact-height cell,
-// because the floor problem is the caller's cell, not the line box.
 func TestFloorCentresOnTheUncorrectedPathsToo(t *testing.T) {
 	var ops op.Ops
 	sh := pinned()
@@ -391,12 +328,6 @@ func TestFloorCentresOnTheUncorrectedPathsToo(t *testing.T) {
 	}
 }
 
-// TestNegativeLineHeightNeverReachesTheShaper covers the mismatch between the
-// two guards. widget.Label installs any LineHeight that is != 0 where Layout
-// bails at <= 0, so a negative one must be dropped before it reaches the
-// shaper: gioui.org/text baselines each line above the one before it,
-// stacking a wrapped label's lines on top of each other and reporting the
-// height of one.
 func TestNegativeLineHeightNeverReachesTheShaper(t *testing.T) {
 	if lbl := typeset.Label(styleAt(-20), 1); lbl.LineHeight != 0 || lbl.LineHeightScale != 0 {
 		t.Errorf("Label at line height -20 installed %v scale %v, want both unset", lbl.LineHeight, lbl.LineHeightScale)
@@ -415,11 +346,6 @@ func TestNegativeLineHeightNeverReachesTheShaper(t *testing.T) {
 	}
 }
 
-// TestTextIsTheRecipeInOneCall pins typeset.Text as the three-call recipe it
-// replaces and nothing more. The windows that adopted it had each written that
-// recipe out, so Text has to measure what their own copies measured — under a
-// floor, under a narrow Max and at more than one line alike. The recipe's
-// font is FontOn's, the font of the text against its fill.
 func TestTextIsTheRecipeInOneCall(t *testing.T) {
 	sh := pinned()
 	style := styleAt(20)
@@ -458,9 +384,6 @@ func TestTextIsTheRecipeInOneCall(t *testing.T) {
 	}
 }
 
-// TestTextCapsTheLineCount pins the maximum line count Text carries: text too
-// long for it occupies exactly that many of the role's line boxes, the rest
-// truncated away.
 func TestTextCapsTheLineCount(t *testing.T) {
 	sh := pinned()
 	const lh = 20
@@ -476,11 +399,6 @@ func TestTextCapsTheLineCount(t *testing.T) {
 	}
 }
 
-// TestTextWeightSpendsTheFallbackOnAWeightlessRole pins the one option
-// typeset.Text carries: the weight a style without one of its own shapes in.
-// The library draws two of these — a title against a body, a table's header
-// row — from styles their callers may hand over with the size alone, so the
-// fallback has to reach the font and nothing else.
 func TestTextWeightSpendsTheFallbackOnAWeightlessRole(t *testing.T) {
 	sh := pinned()
 	fg := color.NRGBA{R: 0x20, G: 0x40, B: 0x60, A: 0xff}
@@ -516,9 +434,6 @@ func TestTextWeightSpendsTheFallbackOnAWeightlessRole(t *testing.T) {
 	}
 }
 
-// TestTextWeightLeavesAStatedWeightAlone pins the other half of [typeset.Font]'s
-// rule through the option: a role that states its weight keeps it, so a draw
-// site naming a fallback cannot override the typography.
 func TestTextWeightLeavesAStatedWeightAlone(t *testing.T) {
 	sh := pinned()
 	fg := color.NRGBA{A: 0xff}
@@ -535,10 +450,6 @@ func TestTextWeightLeavesAStatedWeightAlone(t *testing.T) {
 	}
 }
 
-// TestTextAlignedCentresWithinTheWidth pins the second option against the
-// explicit form it replaces: the recipe with an alignment set on the label,
-// drawn in a cell wider than the text. The two draw sites that centre a line
-// differ in the weight as well, so the case runs at both fallbacks.
 func TestTextAlignedCentresWithinTheWidth(t *testing.T) {
 	sh := pinned()
 	fg := color.NRGBA{R: 0x20, G: 0x40, B: 0x60, A: 0xff}
@@ -580,9 +491,6 @@ func TestTextAlignedCentresWithinTheWidth(t *testing.T) {
 	}
 }
 
-// TestTextAlignedAtStartIsTextWeight pins the alignment the calls above pass:
-// text.Start is widget.Label's own, so the option changes nothing for a site
-// that does not ask for it.
 func TestTextAlignedAtStartIsTextWeight(t *testing.T) {
 	sh := pinned()
 	fg := color.NRGBA{A: 0xff}
@@ -601,11 +509,6 @@ func TestTextAlignedAtStartIsTextWeight(t *testing.T) {
 	}
 }
 
-// TestLineWidthIsTheTextsOwnWidth pins the measuring call against the explicit
-// measurement a pattern wrote out — the role's widget.Label laid out with an
-// empty paint source under opened constraints, the width kept — and the two ways
-// a caller's own constraints could distort it: a Max.X narrower than the line,
-// which would wrap or truncate it, and a Min that would floor the answer.
 func TestLineWidthIsTheTextsOwnWidth(t *testing.T) {
 	sh := pinned()
 	style := styleAt(20)
@@ -628,9 +531,6 @@ func TestLineWidthIsTheTextsOwnWidth(t *testing.T) {
 	}
 }
 
-// TestLineWidthSpendsTheFallbackWeight pins the weight through the measuring
-// call: a style carrying none of its own measures in the fallback's face, and a
-// style stating a weight keeps it, which is [typeset.Font]'s rule.
 func TestLineWidthSpendsTheFallbackWeight(t *testing.T) {
 	sh := pinned()
 	var ops op.Ops
@@ -649,11 +549,8 @@ func TestLineWidthSpendsTheFallbackWeight(t *testing.T) {
 	}
 }
 
-// TestSectionHeadingRolesAreDrawnAtTheirRows draws each section heading role
-// and checks what reaches the page. The line box is the role's line height,
-// or the face's drawn height where Roboto draws the line taller. The face is
-// the role's weight, and the size is the role's size. Each width check
-// compares the drawn text against the same text with one field changed.
+// The line box is the role's line height, or the face's drawn height where
+// Roboto draws the line taller.
 func TestSectionHeadingRolesAreDrawnAtTheirRows(t *testing.T) {
 	typ := tokens.DefaultTypography
 	sh := pinned()

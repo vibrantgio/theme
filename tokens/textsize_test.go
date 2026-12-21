@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// roles returns every TextStyle of typ by name: each TextStyle field and
-// each document heading level.
 func roles(typ Typography) map[string]TextStyle {
 	out := map[string]TextStyle{}
 	v := reflect.ValueOf(typ)
@@ -27,9 +25,6 @@ func roles(typ Typography) map[string]TextStyle {
 	return out
 }
 
-// TestTheTextSizeRange: the platform's text size is the Body role's size,
-// the zero value, and the middle of the range; the steps move one step
-// at a time and stop at the ends.
 func TestTheTextSizeRange(t *testing.T) {
 	var zero TextSize
 	if !zero.IsPlatform() || zero.Points() != DefaultTypography.Body.Size || zero.Ratio() != 1 {
@@ -74,10 +69,6 @@ func TestTheTextSizeRange(t *testing.T) {
 	}
 }
 
-// TestEveryRoleFollowsTheTextSizeInOneProportion: at the platform's text
-// size every role is the platform's; at the smallest and the largest every
-// role's size and line height change by the one ratio, the typeface and
-// weight stay, and no role changes places with another.
 func TestEveryRoleFollowsTheTextSizeInOneProportion(t *testing.T) {
 	base := roles(DefaultTypography)
 	at := DefaultTypography.AtTextSize(0)
@@ -123,12 +114,9 @@ func TestEveryRoleFollowsTheTextSizeInOneProportion(t *testing.T) {
 	}
 }
 
-// TestEveryRoleFindsItsStemAtEachEnd: Roboto Regular text in every role
-// needs a stem weight the shaper holds at the smallest and at the largest
-// text size, for darker and for lighter text. The one exception is text
-// under 8 pt, the 10 pt roles at the smallest text size: it may need one
-// step over the highest held step, and draws at that step, 0.04 px under
-// the stem it needs.
+// The one exception is text under 8 pt, the 10 pt roles at the smallest text
+// size: it may need one step over the highest held step, and draws at that
+// step, 0.04 px under the stem it needs.
 func TestEveryRoleFindsItsStemAtEachEnd(t *testing.T) {
 	white := color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	l, d := PlatformLight, PlatformDark
