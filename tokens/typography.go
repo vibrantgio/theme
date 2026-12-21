@@ -172,23 +172,10 @@ type Typography struct {
 	// and its copies, that includes one built through a different copy.
 	Faces []font.FontFace
 
-	// shapers is the cache behind Shaper and DeterministicShaper. It is a
-	// pointer on purpose.
-	//
-	// A Typography travels by value: every component in this organization
-	// pulls one out of an rx tuple — `typ := n.Second` — before asking it for
-	// a shaper. A cache held in the struct itself is therefore written into a
-	// local that dies at the end of the map function, and the next emission
-	// rebuilds it. Behind a pointer the cache belongs to the value's *source*,
-	// so rx.Of(DefaultTypography) builds one shaper for the process rather
-	// than one per emission, per component, per theme change.
-	//
-	// WithFaces allocates a fresh cache, because a different collection is a
-	// different shaper. A Typography built as a bare composite literal rather
-	// than derived from DefaultTypography has no cache until its first shaper
-	// call allocates one, which for a value that is copied before that call
-	// degrades to the per-copy behaviour this field exists to end. Derive from
-	// DefaultTypography or WithFaces and the question does not arise.
+	// shapers is a pointer because a Typography travels by value through rx
+	// emissions: a cache in the struct would die with each copy, and each
+	// emission would parse the faces and list the platform's fonts again.
+	// WithFaces gives a new cache, because other faces need another shaper.
 	shapers *shaperCache
 }
 
@@ -201,12 +188,8 @@ type shaperCache struct {
 	pinnedShaper *text.Shaper
 }
 
-// shaperMu guards the shaper caches of every Typography value, including the
-// lazy allocation of the cache itself.
-//
-// It protects the cache fields, not the shapers. A *text.Shaper is not safe to
-// use from two goroutines and this mutex does not make it so; see Shaper for
-// why that is not a problem in a Gio application.
+// shaperMu guards the cache fields, because the rx goroutines of one window
+// make its cache. It does not make a shaper safe on two goroutines.
 var shaperMu sync.Mutex
 
 // cache returns t's shaper cache, allocating an empty one if t was built as a
@@ -237,25 +220,14 @@ func (t *Typography) cache() *shaperCache {
 // What the platform serves therefore varies by machine, which is exactly why
 // tests must not use this one. See DeterministicShaper.
 //
-// # One shaper, one goroutine
+// # One shaper, one window
 //
-// The shaper handed back is shared, and it is not safe for concurrent use.
-// gioui.org/text says so itself: the same Shaper must not be used from
-// different goroutines, and it panics on its internal map when it is.
-//
-// Sharing one shaper is nevertheless right, because Gio renders on a single
-// goroutine. The rx observables in this organization paint nothing: they
-// assemble a forest of layout.Widgets that the frame event handler then lays
-// out, on that one goroutine. A shaper therefore does not need to be
-// per-value, per component or per emission — one shaper per face collection is
-// what the toolkit expects, and the only arrangement that does not re-parse
-// sixteen embedded faces and re-enumerate the platform's fonts on every theme
-// change.
-//
-// The rule that follows is short: call Shaper from the goroutine that runs the
-// event loop and do not hand the result to another one. Copying the Typography
-// does not buy you a second shaper. Use WithFaces, which allocates a fresh
-// cache along with its wider collection.
+// Gio's shaper is not safe on two goroutines: it panics on its internal map.
+// Each window lays out on its own goroutine, so a shaper must stay in one
+// window. Every copy of a Typography gives the shaper of its source, so a
+// copy does not give a second window a shaper of its own. A second window
+// draws from the Typography that [Shapers.Of] gives, with a [Shapers] that
+// only that window uses.
 func (t *Typography) Shaper() *text.Shaper {
 	shaperMu.Lock()
 	defer shaperMu.Unlock()
@@ -266,12 +238,36 @@ func (t *Typography) Shaper() *text.Shaper {
 	return c.shaper
 }
 
+// Shapers is the shaper cache of one window. The zero value is ready. The
+// window makes one Shapers, and only that window draws from it.
+type Shapers struct {
+	from, own *shaperCache
+}
+
+// Of returns t with the shapers of s. While the faces stay the same, every
+// Typography that s gives shares one cache, so the window does not build a
+// shaper at each theme value. Of keys the cache on the cache of t: a
+// Typography built as a bare literal has none, so derive t from
+// DefaultTypography or WithFaces. The subscribers of one window's
+// typography call Of on their own rx goroutines.
+func (s *Shapers) Of(t Typography) Typography {
+	shaperMu.Lock()
+	defer shaperMu.Unlock()
+	// A source with another cache has other faces, which need another
+	// shaper.
+	if src := t.cache(); src != s.from || s.own == nil {
+		s.from, s.own = src, &shaperCache{}
+	}
+	t.shapers = s.own
+	return t
+}
+
 // DeterministicShaper returns the shaper golden tests must draw with: Faces
 // and nothing else, system fonts off, so that the same text shapes to the same
 // pixels on every machine. It is built on the first call and cached separately
 // from Shaper's, in the same cache every copy of the value shares. It holds
-// both Roboto families, as Shaper does. The single-goroutine rule under
-// Shaper applies here too, and for the same reason.
+// both Roboto families, as Shaper does. Only one window uses it, as with
+// Shaper.
 //
 // A test that pins its faces this way says what it wants, which is stricter
 // than inheriting a default — it cannot drift when the default changes, and it

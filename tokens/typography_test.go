@@ -959,3 +959,29 @@ func shapeRunThrough(t *testing.T, typ tokens.Typography, f font.Font) (fixed.In
 	}
 	return advance, ids
 }
+
+// A window's Shapers gives one shaper for each theme value, and that
+// shaper is not the source's or another window's. Other faces get another
+// shaper.
+func TestShapersGiveAWindowAShaperOfItsOwn(t *testing.T) {
+	var main, settings tokens.Shapers
+	first := settings.Of(tokens.DefaultTypography)
+	larger := tokens.DefaultTypography
+	larger.Body.Size++
+	next := settings.Of(larger)
+	if first.DeterministicShaper() != next.DeterministicShaper() {
+		t.Error("two theme values of one window give two shapers")
+	}
+	if src := tokens.DefaultTypography; first.DeterministicShaper() == src.DeterministicShaper() {
+		t.Error("the window draws with the shaper of the source")
+	}
+	if other := main.Of(tokens.DefaultTypography); other.DeterministicShaper() == first.DeterministicShaper() {
+		t.Error("two windows draw with one shaper")
+	}
+	if wider := settings.Of(tokens.DefaultTypography.WithFaces(notosansmono.FontFace())); wider.DeterministicShaper() == first.DeterministicShaper() {
+		t.Error("other faces keep the shaper of the earlier faces")
+	}
+	if next.Body.Size != larger.Body.Size {
+		t.Errorf("Of changed the body size to %v, want %v", next.Body.Size, larger.Body.Size)
+	}
+}
