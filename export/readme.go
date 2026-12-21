@@ -8,11 +8,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// readmeMD renders readme.md, the project's front door: what the system is,
-// every token family the sheet emits (enumerated from the same tables the
-// CSS emitter renders from, so the two cannot drift), the step purposes,
-// pointers to the foundation pages, and the reproducibility
-// contract theme.json carries.
+// The token families are enumerated from the same tables the CSS emitter
+// renders from, so the two cannot drift.
 func readmeMD(s Snapshot) string {
 	var b strings.Builder
 
@@ -275,8 +272,6 @@ func readmeMD(s Snapshot) string {
 	return b.String()
 }
 
-// spaceNames and radiusNames list each scale's key names in
-// sheet order, for the readme's enumerations.
 func spaceNames() []string {
 	names := make([]string, len(spaceKeys))
 	for i, k := range spaceKeys {
@@ -317,9 +312,7 @@ func durationNames() []string {
 	return names
 }
 
-// joinTokens renders a comma-separated code list of prefix+name tokens.
-// helpTagLayerNames numbers n layers from first: the help tag's shadow
-// layers from 0, its rim layers from 1.
+// The help tag's shadow layers number from 0, its rim layers from 1.
 func helpTagLayerNames(n, first int) []string {
 	out := make([]string, n)
 	for i := range out {

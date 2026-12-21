@@ -26,7 +26,7 @@ func (darwinSource) Read() (A11yPrefs, error) {
 	return A11yPrefs{
 		ReduceMotion: flags&1 != 0,
 		HighContrast: flags&2 != 0,
-		// NSWorkspace exposes no "increase text size" API on macOS; always false.
+		// NSWorkspace exposes no "increase text size" API on macOS.
 		IncreaseTextSize: false,
 	}, nil
 }

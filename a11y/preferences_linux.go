@@ -1,7 +1,7 @@
 package a11y
 
-// linuxSource returns all-false; no reliable cross-desktop accessibility API
-// is available without desktop-environment-specific dependencies.
+// No reliable cross-desktop accessibility API is available without
+// desktop-environment-specific dependencies.
 type linuxSource struct{}
 
 func (linuxSource) Read() (A11yPrefs, error) {

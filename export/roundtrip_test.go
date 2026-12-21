@@ -18,9 +18,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// parseSheet is a tolerant reader of the emitted styles.css: it returns the
-// custom properties per selector block, ignoring anything that is not a
-// block opener, a block closer or a --declaration.
 func parseSheet(t *testing.T, src string) map[string]map[string]string {
 	t.Helper()
 	blocks := map[string]map[string]string{}
@@ -31,9 +28,8 @@ func parseSheet(t *testing.T, src string) map[string]map[string]string {
 		case strings.HasSuffix(line, "{"):
 			sel := strings.TrimSpace(strings.TrimSuffix(line, "{"))
 			if strings.HasPrefix(sel, "@") {
-				// At-rules (@font-face) carry no custom properties and may
-				// legitimately repeat — one block per face. Read through
-				// them without recording a selector block.
+				// At-rules (@font-face) carry no custom properties and repeat,
+				// one block per face.
 				cur = map[string]string{}
 				continue
 			}
@@ -48,9 +44,8 @@ func parseSheet(t *testing.T, src string) map[string]map[string]string {
 			if cur == nil {
 				t.Fatalf("styles.css: declaration outside a block: %q", line)
 			}
-			// Declarations may carry a trailing kind annotation for the
-			// Claude Design pane's token classifier ("; /* @kind other */");
-			// strip it so the value checks see the bare declaration.
+			// Declarations may carry a trailing kind annotation for the Claude
+			// Design pane's token classifier ("; /* @kind other */").
 			if i := strings.Index(line, "/*"); i >= 0 && strings.HasSuffix(line, "*/") {
 				line = strings.TrimSpace(line[:i])
 			}
@@ -68,9 +63,8 @@ func parseSheet(t *testing.T, src string) map[string]map[string]string {
 	return blocks
 }
 
-// wantHex formats a colour the way the sheet must: lowercase #rrggbb.
-// Deliberately written out rather than shared with the implementation, so
-// the test and the serialiser cannot drift together.
+// Written out rather than shared with the implementation, so the test and the
+// serialiser cannot drift together.
 func wantHex(c stdcolor.NRGBA) string {
 	const digits = "0123456789abcdef"
 	return string([]byte{'#',
@@ -79,7 +73,6 @@ func wantHex(c stdcolor.NRGBA) string {
 		digits[c.B>>4], digits[c.B&0xf]})
 }
 
-// wantPx parses a px length back to its float32 value.
 func wantPx(t *testing.T, name, v string) float32 {
 	t.Helper()
 	num, ok := strings.CutSuffix(v, "px")
@@ -114,8 +107,6 @@ func writeDefault(t *testing.T) (Snapshot, map[string]map[string]string, []byte)
 	return snap, parseSheet(t, string(css)), js
 }
 
-// TestRoundTripColors parses the emitted CSS back and asserts every colour
-// variable in both blocks equals the Go token it came from.
 func TestRoundTripColors(t *testing.T) {
 	snap, sheet, _ := writeDefault(t)
 	root, dark := sheet[":root"], sheet[".dark"]
@@ -129,10 +120,6 @@ func TestRoundTripColors(t *testing.T) {
 	}{{root, snap.PlatformLight}, {dark, snap.PlatformDark}}
 
 	for _, scheme := range schemes {
-		// The platform's own set, one property per field of
-		// tokens.PlatformColors, its coverage written out where it carries
-		// one — a label or a seam is a colour AT a coverage and a sheet
-		// that dropped it would state a colour the platform never paints.
 		for _, n := range platformNames {
 			name := "--platform-" + n.name
 			if got, want := scheme.vars[name], hexRGBA(n.pick(scheme.platform)); got != want {
@@ -141,11 +128,6 @@ func TestRoundTripColors(t *testing.T) {
 		}
 	}
 
-	// The bordered toolbar control's shadow is the one thing here whose
-	// GEOMETRY the platform draws differently under the two appearances —
-	// 23 px of reach sunk 9 light against 2 sunk 6 dark — so its two lengths
-	// are emitted per appearance beside the colour set and must parse back
-	// to what toolbarShadowVars read.
 	for _, scheme := range schemes {
 		for _, v := range toolbarShadowVars(scheme.platform) {
 			if got := scheme.vars[v.name]; got != v.value {
@@ -154,10 +136,8 @@ func TestRoundTripColors(t *testing.T) {
 		}
 	}
 
-	// The help tag's shadow and rim differ per appearance, so their layers
-	// are emitted per appearance as well. Stacked again from the sheet's own
-	// values, each layer set lands every measured pixel to within half of
-	// one 255th.
+	// Stacked again from the sheet's own values, each layer set lands every
+	// measured pixel to within half of one 255th.
 	for _, scheme := range schemes {
 		for _, v := range helpTagVars(scheme.platform) {
 			if got := scheme.vars[v.name]; got != v.value {
@@ -193,11 +173,9 @@ func TestRoundTripColors(t *testing.T) {
 		}
 	}
 
-	// The dark block carries exactly the overrides that resolve against an
-	// appearance — every variable it declares must exist in :root, and
-	// nothing but what the appearance itself decides may differ between the
-	// two: the platform's own colour set, the toolbar shadow's geometry and the
-	// help tag's layers.
+	// Only what the appearance itself decides may differ between the two
+	// blocks: the platform's own colour set, the toolbar shadow's geometry and
+	// the help tag's layers.
 	appearanceOnly := map[string]bool{}
 	for _, v := range append(toolbarShadowVars(snap.PlatformDark), helpTagVars(snap.PlatformDark)...) {
 		appearanceOnly[v.name] = true
@@ -215,8 +193,6 @@ func TestRoundTripColors(t *testing.T) {
 	}
 }
 
-// TestRoundTripScales asserts the font, spacing, radius and shadow
-// variables all parse back to the Go values they came from.
 func TestRoundTripScales(t *testing.T) {
 	snap, sheet, _ := writeDefault(t)
 	root := sheet[":root"]
@@ -240,7 +216,6 @@ func TestRoundTripScales(t *testing.T) {
 			t.Errorf("%s-weight = %q, want %d", base, root[base+"-weight"], style.Weight)
 		}
 	}
-	// A role adds no tracking, so the sheet states none.
 	for name := range root {
 		if strings.HasSuffix(name, "-tracking") {
 			t.Errorf("%s: the sheet states a tracking; a role adds none", name)
@@ -261,9 +236,6 @@ func TestRoundTripScales(t *testing.T) {
 	}
 }
 
-// TestRoundTripDensity asserts the density variables parse back to the Go
-// settings: :root carries tokens.Comfortable and the .compact block
-// overrides every per-setting metric with tokens.Compact's.
 func TestRoundTripDensity(t *testing.T) {
 	_, sheet, _ := writeDefault(t)
 	root, compact := sheet[":root"], sheet[".compact"]
@@ -280,8 +252,6 @@ func TestRoundTripDensity(t *testing.T) {
 			t.Errorf(".compact %s = %v, want compact %v", name, got, m.pick(tokens.Compact))
 		}
 	}
-	// The compact block carries exactly the per-setting overrides: every
-	// variable it declares exists in :root and is a --density-* metric.
 	for n := range compact {
 		if _, ok := root[n]; !ok {
 			t.Errorf(".compact declares %s which :root does not", n)
@@ -295,18 +265,14 @@ func TestRoundTripDensity(t *testing.T) {
 	}
 }
 
-// TestRoundTripMotion asserts the easing variables parse back structurally
-// — cubic-bezier() with the Go control points — and the duration stops
-// numerically in ms.
 func TestRoundTripMotion(t *testing.T) {
 	snap, sheet, _ := writeDefault(t)
 	root := sheet[":root"]
 
 	for _, role := range easeRoles {
 		name := "--ease-" + role.name
-		// Parse into float32: the emitted decimals are shortest float32
-		// representations, so the round-trip contract is that they parse
-		// back to the exact float32 control points.
+		// The emitted decimals are shortest float32 representations, so they
+		// must parse back to the exact float32 control points.
 		var p [4]float32
 		if _, err := fmt.Sscanf(root[name], "cubic-bezier(%f, %f, %f, %f)", &p[0], &p[1], &p[2], &p[3]); err != nil {
 			t.Errorf("%s = %q: not a cubic-bezier(): %v", name, root[name], err)
@@ -343,13 +309,9 @@ func TestRoundTripButtonClasses(t *testing.T) {
 	if got := wantPx(t, "--focus-ring-width", root["--focus-ring-width"]); got != 4 {
 		t.Errorf("--focus-ring-width = %v, want the 4 dp band every control in this library draws", got)
 	}
-	// The platform's measured disabled coverage, as the percentage
-	// color-mix() takes: 170 of 255.
 	if got, want := root["--disabled-coverage"], coverage(tokens.DisabledCoverage); got != want {
 		t.Errorf("--disabled-coverage = %q, want %q", got, want)
 	}
-	// The class layer itself: the platform's names only, and no literal
-	// colour anywhere.
 	src := stylesCSS(snap)
 	idx := strings.Index(src, ".btn")
 	if idx < 0 {
@@ -359,62 +321,44 @@ func TestRoundTripButtonClasses(t *testing.T) {
 	if strings.Contains(classes, "#") {
 		t.Error("the class layer contains a literal colour; every value must be a token reference")
 	}
-	// No class in the layer names a variable family the sheet does not
-	// emit. A class that names one draws with an undefined value.
+	// A class that names a family the sheet does not emit draws with an
+	// undefined value.
 	for _, gone := range []string{"var(--color-", "var(--shadow-", "var(--surface-"} {
 		if strings.Contains(classes, gone) {
 			t.Errorf("the class layer still names %s; every colour in it is the platform's", gone)
 		}
 	}
 	for _, frag := range []string{
-		// Structure from the density, radius and system font tokens.
 		"min-height: var(--density-control-height);",
 		"padding: 0 var(--density-padding-x);",
 		"border-radius: var(--radius-md);",
 		"font-size: var(--font-system-font-size);",
-		// Filled is the platform's default action.
 		"background: var(--platform-default-button-fill);",
 		"color: var(--platform-alternate-selected-control-text);",
-		// Tonal is the platform's ordinary push button, inside the seam.
 		"background: var(--platform-push-button-fill);",
 		"border: 1px solid var(--platform-separator);",
 		"color: var(--platform-control-text);",
-		// Ghost carries no fill at all.
 		".btn.ghost {",
 		"background: transparent;",
-		// The pointer overlays the platform draws on every variant, each a
-		// one-colour gradient layer over whatever fill the variant carries,
-		// with the press standing after the hover so it replaces it.
 		".btn:hover:not(:disabled), .btn.is-hover {",
 		"background-image: linear-gradient(var(--platform-hover-overlay), var(--platform-hover-overlay));",
 		".btn:active:not(:disabled), .btn.is-active {",
 		"background-image: linear-gradient(var(--platform-press-overlay), var(--platform-press-overlay));",
-		// One ring, one width, every variant, and its forcing twins: a
-		// static page shows a state through a class grouped into the same
-		// rule as the live pseudo-class, never through duplicated
-		// declarations.
 		"outline: var(--focus-ring-width) solid var(--platform-keyboard-focus-indicator);",
 		"outline-offset: calc(var(--focus-ring-width) / -2);",
 		".btn:focus-visible, .btn.is-focus {",
 		".checkbox:focus-visible, .checkbox.is-focus {",
 		".radio:focus-visible, .radio.is-focus {",
-		// Disabled fades the fill to the push button's own at the platform's
-		// measured coverage and takes every foreground to its disabled text.
 		"background: color-mix(in srgb, var(--platform-push-button-fill) var(--disabled-coverage), transparent);",
 		"color: var(--platform-disabled-control-text);",
-		// The bordered toolbar control: the band's own measured height,
-		// capsule corners at half of it, the platform's toolbar fill and rim,
-		// and the measured shadow whose geometry flips with the appearance.
 		".btn.chrome {",
 		"min-height: var(--density-toolbar-control-height);",
 		"border-radius: calc(var(--density-toolbar-control-height) / 2);",
 		"background: var(--platform-toolbar-control-fill);",
 		"inset 0 0 0 1px var(--platform-toolbar-control-rim);",
 		"0 var(--toolbar-control-shadow-offset) 0 var(--toolbar-control-shadow-reach) var(--toolbar-shadow-step),",
-		// Icon-only: a control-height square, the symbol centred in it.
 		"width: var(--density-control-height);",
 		"padding: calc((var(--density-control-height) - var(--density-symbol-size)) / 2);",
-		// Badge: the platform's system colour for the status under white.
 		".badge {",
 		"font-size: var(--font-small-system-font-size);",
 		"background: var(--platform-system-gray);",
@@ -422,21 +366,15 @@ func TestRoundTripButtonClasses(t *testing.T) {
 		".badge.warning { background: var(--platform-system-orange); }",
 		".badge.error { background: var(--platform-system-red); }",
 		".badge.info { background: var(--platform-system-blue); }",
-		// Forms: the platform's text background under its text, the
-		// measured field edge at rest, the field's own height floor, and
-		// the padding-box clip that puts a focus ring over the surface
-		// rather than over the field's own fill.
 		"border: 1px solid var(--platform-field-edge);",
 		"background: var(--platform-text-background);",
 		"background-clip: padding-box;",
 		"min-height: var(--density-text-field-height);",
 		"font-size: var(--font-system-font-size);",
 		".input::placeholder { color: var(--platform-placeholder-text); opacity: 1; }",
-		// The pop-up trigger is a button and not a field: the control
-		// height, no edge at all, the measured 11 dp lead and the 9 dp the
-		// mark stands clear of the trailing edge, and the mark itself as the
-		// platform's 8 by 11 chevron pair masked out of the platform's own
-		// name for a control's marks.
+		// The pop-up trigger is a button and not a field: no edge, the
+		// measured 11 dp lead, the 9 dp the mark stands clear of the trailing
+		// edge, and the platform's 8 by 11 chevron pair.
 		".select {",
 		"background-color: var(--platform-push-button-fill);",
 		"padding: 0 calc(var(--space-3) + 8px + 9px) 0 11px;",
@@ -444,13 +382,9 @@ func TestRoundTripButtonClasses(t *testing.T) {
 		"width: 8px;   /* MarkWDp */",
 		"height: 11px; /* MarkHDp: two 5-row chevrons and the clear row between */",
 		"background: var(--platform-control-text);",
-		// Checkbox/radio: the 16 dp measured symbol centred in the density's
-		// checkbox row, the box cornered at the measured 5; the unchecked box
-		// and the unselected disc are the separator with no edge; checked is
-		// the accent fill under a mark drawn out of gradients rather than encoded
-		// as an image, and the radio's dot is the measured five sixteenths of
-		// its disc. The checkbox's ring is 1 px over the box, as measured,
-		// and the switched-off box is the measured switched-off fill.
+		// The 16 dp measured symbol, the box cornered at the measured 5, the
+		// radio's dot at the measured five sixteenths of its disc, and the
+		// checkbox's ring 1 px over the box, as measured.
 		"margin: calc((var(--density-checkbox-row-height) - 16px) / 2);",
 		"border: 1px solid transparent;  /* no edge; the width keeps the symbol in place */",
 		"border-radius: 5px;  /* checkboxCornerRadius: measured */",
@@ -463,15 +397,11 @@ func TestRoundTripButtonClasses(t *testing.T) {
 		"outline-offset: -1px;  /* checkboxRingOver: 1 dp, measured */",
 		"background-color: var(--platform-disabled-control-fill);",
 		"radial-gradient(circle, var(--platform-tertiary-label) 2.5px, var(--platform-disabled-control-fill) 2.5px)",
-		// Card and group: the grouped box with no hairline, and the
-		// hairline with no box.
 		"background: var(--platform-card-fill);",
 		".group {",
 		"padding: calc(var(--space-4) - 1px);",
 		"border-radius: var(--radius-lg);",
 		"color: var(--platform-secondary-label);",
-		// Table: the content fill, the platform's row pitch, the grid
-		// closing each row and the separator closing the header band.
 		"background: var(--platform-control-background);",
 		"height: var(--density-row-height);",
 		"box-shadow: inset 0 -1px 0 var(--platform-grid);",
@@ -480,13 +410,9 @@ func TestRoundTripButtonClasses(t *testing.T) {
 		"padding: 0 var(--space-3);",
 		".table th.sort-asc::after { border-bottom: 5px solid var(--platform-header-text); }",
 		".table th.sort-desc::after { border-top: 5px solid var(--platform-header-text); }",
-		// Navigation: the chrome material under the platform's label, the
-		// separator where two flush regions meet, the tab strip's selected
-		// underline in the platform's selection colour, the sidebar's own
-		// measured pill in the accent and its own measured symbol colour.
-		// The rail itself draws no line down its trailing edge: the
-		// platform's sidebar is an inset pane and the pane's rim and shadow
-		// are the boundary.
+		// The rail draws no line down its trailing edge: the platform's
+		// sidebar is an inset pane, and the pane's rim and shadow are the
+		// boundary.
 		"height: var(--navbar-band);",
 		"padding: 0 var(--space-4);",
 		"min-height: var(--density-toolbar-control-height);",
@@ -501,13 +427,9 @@ func TestRoundTripButtonClasses(t *testing.T) {
 		"inset: 0 10px;  /* SelectionInset */",
 		"border-radius: 8px;  /* SelectionRadius */",
 		"background: var(--platform-sidebar-selection);",
-		// Breadcrumb: every place in the label, parted by the set's chevron.
 		"font-size: var(--font-system-font-size);",
 		"border-right: 1.4px solid var(--platform-secondary-label);",
 		"transform: translateX(-2.42px) rotate(-45deg);",
-		// Overlays: the platform's scrim, the window background under the
-		// measured shadow, and the separator where a still surface needs a
-		// line.
 		"background: var(--platform-scrim);",
 		"min-width: 180px;",
 		"max-width: 560px;",
@@ -521,23 +443,15 @@ func TestRoundTripButtonClasses(t *testing.T) {
 		"border-top: 6px solid var(--platform-window-background);",
 		"--floating-shadow-step: color-mix(in srgb, var(--platform-floating-shadow) 12.5%, transparent);",
 		"0 0 0 24px var(--floating-shadow-step);",
-		// The menu the pop-up trigger opens: the window background under the
-		// same floating shadow inside the platform's separator, its rows at
-		// the control height with the pill and the check the current one
-		// has.
 		".menu {",
 		".menu-item {",
 		"padding: 0 16px 0 32px;",
 		"inset: 0 10px;  /* selectionInsetDp */",
 		"background: var(--platform-sidebar-selection);",
-		// The pane: the platform's sidebar as an inset rounded pane with
-		// its measured rim and the shadow it casts on what stands beside it.
 		".pane {",
 		"margin: 8px;  /* MarginDp */",
 		"border-radius: 18px;  /* RadiusDp: the window's 26 less one margin */",
 		"inset 0 0 0 1px var(--platform-pane-rim);  /* RimDp */",
-		// Tooltip: the window background, S2/S1 padding, and the help tag's
-		// edge outside the bounds, its rim inside them and its shadow.
 		"border-radius: var(--radius-sm);",
 		"padding: var(--space-1) var(--space-2);",
 		"0 0 0 1px var(--platform-help-tag-edge),",
@@ -545,9 +459,6 @@ func TestRoundTripButtonClasses(t *testing.T) {
 		"0 var(--help-tag-shadow-offset) 0 11px var(--help-tag-shadow-layer-11),",
 		"inset 0 0 0 1px var(--help-tag-rim-layer-1),",
 		"inset 0 0 0 2px var(--help-tag-rim-layer-2);",
-		// Toast: the window background under the platform's label, the
-		// status carried on a leading edge one S2 wide in the system colour
-		// for it.
 		"background: linear-gradient(to right, var(--platform-system-blue) 0 var(--space-2), var(--platform-window-background) var(--space-2));",
 		"min-height: 36px;",
 		"padding-left: calc(var(--space-2) + var(--space-3));",
@@ -562,10 +473,7 @@ func TestRoundTripButtonClasses(t *testing.T) {
 
 }
 
-// TestUncheckedSymbolDrawsNoEdge reads the sheet's shared `.checkbox,
-// .radio` rule as a string and asserts the unchecked box and the
-// unselected disc draw one fill and no edge: the separator over the surface
-// they stand on, inside a transparent border that keeps the symbol in place.
+// A transparent border keeps the symbol in place.
 func TestUncheckedSymbolDrawsNoEdge(t *testing.T) {
 	snap, _, _ := writeDefault(t)
 	src := stylesCSS(snap)
@@ -600,11 +508,6 @@ func TestUncheckedSymbolDrawsNoEdge(t *testing.T) {
 	}
 }
 
-// TestTabsRuleStandsOnRegionFill reads the sheet's `.tabs` rule as a string
-// — the declarations between its opening line and the closing brace — and
-// asserts the strip has no fill of its own: no background declaration of
-// any kind, so neither the sidebar material nor any other fill, and the
-// separator along its foot is the strip's only trim.
 func TestTabsRuleStandsOnRegionFill(t *testing.T) {
 	snap, _, _ := writeDefault(t)
 	src := stylesCSS(snap)
@@ -633,9 +536,6 @@ func TestTabsRuleStandsOnRegionFill(t *testing.T) {
 	}
 }
 
-// TestThemeJSONReproduces asserts theme.json's reproducibility claim: every
-// recorded parameter matches the tokens and the sheet, value for value, so
-// the file alone rebuilds what was exported.
 func TestThemeJSONReproduces(t *testing.T) {
 	snap, sheet, js := writeDefault(t)
 	var p Parameters
@@ -643,13 +543,10 @@ func TestThemeJSONReproduces(t *testing.T) {
 		t.Fatalf("theme.json: %v", err)
 	}
 
-	// The theme colour, under the key theme/brand's own file carries, so
-	// an exported theme.json loads there without translation.
 	if got, want := p.ThemeColor, wantHex(snap.PlatformLight.ControlAccent); got != want {
 		t.Errorf("the theme colour is %q, want %q", got, want)
 	}
 
-	// The platform's set, name for name, against the sheet's own blocks.
 	root, darkVars := sheet[":root"], sheet[".dark"]
 	for _, mode := range []struct {
 		name string
@@ -672,8 +569,6 @@ func TestThemeJSONReproduces(t *testing.T) {
 	if p.Radius != float64(snap.Radius.Base) {
 		t.Errorf("radius = %v, want the base radius %v", p.Radius, snap.Radius.Base)
 	}
-	// Density: the active setting by name, both published settings' metrics,
-	// and the invariant floor.
 	if p.Density.Setting != "comfortable" {
 		t.Errorf("density.setting = %q, want %q (theme.Default() emits tokens.Comfortable)", p.Density.Setting, "comfortable")
 	}
@@ -699,9 +594,7 @@ func TestThemeJSONReproduces(t *testing.T) {
 	wantMetrics("comfortable", p.Density.Comfortable, tokens.Comfortable)
 	wantMetrics("compact", p.Density.Compact, tokens.Compact)
 
-	// Motion: durations in ms, easing control points and springs must all
-	// reproduce the captured scale exactly (float64(float32) round-trips
-	// through JSON unchanged).
+	// Exact: float64(float32) round-trips through JSON unchanged.
 	durs := []struct {
 		name string
 		got  float64
@@ -731,8 +624,7 @@ func TestThemeJSONReproduces(t *testing.T) {
 		{"emphasizedDecelerate", p.Motion.Easings.EmphasizedDecelerate, snap.Motion.EaseEmphasizedDecelerate},
 	}
 	for _, e := range eases {
-		// The file records shortest-float32 decimals; converting the parsed
-		// float64s back to float32 must land on the exact control points.
+		// The file records shortest-float32 decimals.
 		got := [4]float32{float32(e.got[0]), float32(e.got[1]), float32(e.got[2]), float32(e.got[3])}
 		if want := [4]float32{e.want.P1[0], e.want.P1[1], e.want.P2[0], e.want.P2[1]}; got != want {
 			t.Errorf("motion.easings.%s = %v, want %v", e.name, e.got, want)
@@ -748,8 +640,6 @@ func TestThemeJSONReproduces(t *testing.T) {
 		{"gentle", p.Motion.Springs.Gentle, snap.Motion.SpringGentle},
 	}
 	for _, sp := range springs {
-		// Same shortest-float32 contract as the easings: the recorded
-		// decimals must reproduce the Go float32s bit-for-bit.
 		got := tokens.Spring{
 			Mass:      float32(sp.got.Mass),
 			Stiffness: float32(sp.got.Stiffness),
@@ -761,8 +651,6 @@ func TestThemeJSONReproduces(t *testing.T) {
 	}
 }
 
-// TestCaptureRejectsIrreproducible asserts Capture refuses inputs
-// theme.json could not honestly reproduce.
 func TestCaptureRejectsIrreproducible(t *testing.T) {
 	if _, err := Capture(theme.Theme{}); err == nil {
 		t.Error("Capture of a zero Theme (nil observables) must error")
@@ -775,9 +663,6 @@ func TestCaptureRejectsIrreproducible(t *testing.T) {
 	}
 }
 
-// TestCaptureAChosenThemeColour asserts a set whose accent rows were rebuilt
-// for a chosen colour captures with that colour, and that the dark
-// counterpart carries it too.
 func TestCaptureAChosenThemeColour(t *testing.T) {
 	chosen := stdcolor.NRGBA{R: 0x00, G: 0x68, B: 0x74, A: 0xff}
 	th := theme.Default()
@@ -794,10 +679,6 @@ func TestCaptureAChosenThemeColour(t *testing.T) {
 	}
 }
 
-// TestPlatformNamesCoverEveryField walks tokens.PlatformColors by reflection
-// and fails if a field has no entry in platformNames. A name the set carries
-// and the sheet drops is a colour a class-layer rule can reference and never
-// resolve — which is how the sidebar's pill lost its fill once.
 func TestPlatformNamesCoverEveryField(t *testing.T) {
 	byName := make(map[string]bool, len(platformNames))
 	for _, n := range platformNames {
@@ -814,8 +695,6 @@ func TestPlatformNamesCoverEveryField(t *testing.T) {
 	}
 }
 
-// kebab is the naming rule platformNames follows: the Go field name with a
-// hyphen before each interior capital, lowercased.
 func kebab(field string) string {
 	var b strings.Builder
 	for i, r := range field {

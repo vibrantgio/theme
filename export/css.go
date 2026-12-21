@@ -11,21 +11,19 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// cssVar is one custom property, emitted in declaration order.
 type cssVar struct {
 	name, value string
 }
 
-// hexRGB formats a colour as lowercase #rrggbb. Every token colour is fully
-// opaque, so alpha is never written.
+// Every token colour is fully opaque, so alpha is never written.
 func hexRGB(c stdcolor.NRGBA) string {
 	return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 }
 
-// hexRGBA formats a colour as lowercase #rrggbb, or #rrggbbaa where it
-// carries a coverage: the platform's labels, seams, overlays and focus ring
-// are a colour at a coverage over whatever is beneath them, and a sheet that
-// dropped the coverage would state a colour the platform never paints.
+// #rrggbbaa where it carries a coverage: the platform's labels, seams,
+// overlays and focus ring are a colour at a coverage over whatever is beneath
+// them, and a sheet that dropped the coverage would state a colour the
+// platform never paints.
 func hexRGBA(c stdcolor.NRGBA) string {
 	if c.A == 0xff {
 		return hexRGB(c)
@@ -33,30 +31,17 @@ func hexRGBA(c stdcolor.NRGBA) string {
 	return fmt.Sprintf("#%02x%02x%02x%02x", c.R, c.G, c.B, c.A)
 }
 
-// fnum formats a float32 with no trailing zeros: 16 → "16", 0.15 → "0.15".
 func fnum(v float32) string {
 	return strconv.FormatFloat(float64(v), 'f', -1, 32)
 }
 
-// px formats a dp value as a CSS px length. Device-independent pixels map
-// 1:1 onto CSS px, both being density-abstract logical pixels.
+// Device-independent pixels map 1:1 onto CSS px.
 func px(v float32) string {
 	return fnum(v) + "px"
 }
 
-// platformNames orders the platform's colour set under its CSS names, one
-// entry per field of tokens.PlatformColors, in the struct's own order.
-//
-// The naming rule is mechanical and has no table of exceptions: the AppKit
-// name the field carries, kebab-cased, under a --platform- prefix. So
-// windowBackgroundColor is --platform-window-background and systemRed is
-// --platform-system-red, exactly as the Go field drops AppKit's trailing
-// "Color" and nothing else. The ten fields AppKit has no name for are spelled
-// the same way from the name the token set gives them.
-//
-// A test walks tokens.PlatformColors by reflection and fails if a field has
-// no entry here: a name the set carries and the sheet drops is a colour a
-// rule can reference and never resolve.
+// One entry per field of tokens.PlatformColors: a test fails on a field with
+// no entry, because a rule could reference that name and never resolve it.
 var platformNames = []struct {
 	name string
 	pick func(tokens.PlatformColors) stdcolor.NRGBA
@@ -149,16 +134,9 @@ var platformNames = []struct {
 	{"slider-filled-part-disabled", func(p tokens.PlatformColors) stdcolor.NRGBA { return p.SliderFilledPartDisabled }},
 }
 
-// platformVars is the platform's colour set as custom properties, one per
-// field.
-//
-// A coverage is written out. Everywhere else in this sheet a colour is opaque
-// and #rrggbb says all of it, but the platform's answer for a label, a seam,
-// an overlay or the focus ring IS a coverage over whatever lies beneath, so
-// those are emitted as #rrggbbaa and a rule that lays one over a fill gets
-// what the platform gets. A browser composites #rrggbbaa in encoded sRGB,
-// which is the space the platform composites in and the space theme/color's
-// Flatten takes, so the two sides land on the same pixel.
+// A browser composites #rrggbbaa in encoded sRGB, which is the space the
+// platform composites in and the space theme/color's Flatten takes, so the two
+// sides land on the same pixel.
 func platformVars(p tokens.PlatformColors) []cssVar {
 	vars := make([]cssVar, 0, len(platformNames))
 	for _, n := range platformNames {
@@ -167,15 +145,10 @@ func platformVars(p tokens.PlatformColors) []cssVar {
 	return vars
 }
 
-// The bordered toolbar control's drop shadow is the one thing this sheet
-// draws whose GEOMETRY flips with the appearance rather than only its colour,
-// so its reach and offset are emitted per appearance beside the platform's
-// colour set. Its peak coverage is
-// --platform-toolbar-control-shadow, a platform name like every other.
-//
-// Both numbers are the token's own: tokens.PlatformColors.ToolbarControlShadow
-// carries the coverage with the reach and the offset it was fitted at, so
-// this sheet restates no measurement and cannot drift off one.
+// The one thing this sheet draws whose geometry flips with the appearance, not
+// only its colour, so its reach and offset are emitted per appearance. Both
+// numbers are the token's own, so this sheet restates no measurement and
+// cannot drift off one.
 func toolbarShadowVars(p tokens.PlatformColors) []cssVar {
 	return []cssVar{
 		{"--toolbar-control-shadow-reach", px(p.ToolbarControlShadow.Reach)},
@@ -183,19 +156,17 @@ func toolbarShadowVars(p tokens.PlatformColors) []cssVar {
 	}
 }
 
-// helpTagVars states the help tag's shadow and rim per appearance as the
-// layers of stacked box-shadows, because both curves differ per scheme.
+// Both curves differ per appearance, so each is stated as stacked box-shadow
+// layers. Layer N of the shadow is a spread of N px under the tag moved Offset
+// px down, so the pixel at index d of tokens.ShadowCurve is under layers d and
+// out. Layer N of the rim is an inset spread of N px, so rim pixel j is under
+// layers j+1 and in. Each layer's alpha is 1 − (1 − t_d)/(1 − c), where t_d is
+// the measured coverage at its pixel and c is the coverage the layers outside
+// it land after rounding to 8 bits. So the stack lands each measured pixel to
+// within half of one 255th.
 //
-// Layer N of the shadow is a spread of N px under the tag moved Offset px
-// down, so the pixel at index d of tokens.ShadowCurve is under layers d and
-// out. Layer N of the rim is an inset spread of N px, so rim pixel j is
-// under layers j+1 and in. Each layer's alpha is 1 − (1 − t_d)/(1 − c),
-// where t_d is the measured coverage at its pixel and c is the coverage
-// the layers outside it land after rounding to 8 bits. So the stack lands
-// each measured pixel to within half of one 255th.
-//
-// The edge needs no layer of its own: --platform-help-tag-edge is its
-// coverage on every side.
+// The edge needs no layer of its own: --platform-help-tag-edge is its coverage
+// on every side.
 func helpTagVars(p tokens.PlatformColors) []cssVar {
 	shadow := make([]string, tokens.ShadowCurveLen)
 	c := 0.0
@@ -221,9 +192,7 @@ func helpTagVars(p tokens.PlatformColors) []cssVar {
 	return vars
 }
 
-// stackLayer returns the 8-bit alpha of the layer that takes a pixel from
-// coverage c, out of 1, to the measured coverage t, out of 255, and the
-// coverage the pixel lands with that layer on it.
+// t is out of 255; c and the returned coverage are out of 1.
 func stackLayer(t uint8, c float64) (uint8, float64) {
 	want := float64(t) / 255
 	a := 0.0
@@ -234,8 +203,6 @@ func stackLayer(t uint8, c float64) (uint8, float64) {
 	return b, 1 - (1-c)*(1-float64(b)/255)
 }
 
-// typeRoles orders the platform's type roles under their CSS names, then
-// the two section headings, then code: the mono face at Body's metrics.
 var typeRoles = []struct {
 	name string
 	pick func(tokens.Typography) tokens.TextStyle
@@ -259,7 +226,6 @@ var typeRoles = []struct {
 	{"code", func(t tokens.Typography) tokens.TextStyle { return t.Code }},
 }
 
-// spaceKeys orders the spacing stops under the Go scale's own key names.
 var spaceKeys = []struct {
 	name string
 	pick func(tokens.SpacingScale) float32
@@ -279,8 +245,6 @@ var spaceKeys = []struct {
 	{"24", func(s tokens.SpacingScale) float32 { return s.S24 }},
 }
 
-// radiusKeys orders the radius stops under Tailwind's names, which the Go
-// field names mirror (Xl2 and Xl3 are Go spellings of 2xl and 3xl).
 var radiusKeys = []struct {
 	name string
 	pick func(tokens.RadiusScale) float32
@@ -296,8 +260,6 @@ var radiusKeys = []struct {
 	{"full", func(r tokens.RadiusScale) float32 { return r.Full }},
 }
 
-// densityMetrics orders the per-setting density metrics under their CSS
-// names.
 var densityMetrics = []struct {
 	name string
 	pick func(tokens.Density) float32
@@ -308,39 +270,30 @@ var densityMetrics = []struct {
 	// var() subtraction would put the system's one statement of the relation
 	// in a stylesheet instead of in the token layer.
 	{"chip-height", func(d tokens.Density) float32 { return d.ChipHeight() }},
-	// Each field's own height and the stacked row's pitch. A field's height
-	// is measured per control and per variant: a text field, a search field
-	// on the content and a search field in a sidebar. The platform draws each
-	// taller than a push button and a list row shorter than all of them, so
-	// each is stated rather than derived from the control height.
+	// A field's height is measured per control and per variant. The platform
+	// draws each taller than a push button and a list row shorter than all of
+	// them, so each is stated rather than derived from the control height.
 	{"text-field-height", func(d tokens.Density) float32 { return d.TextFieldHeight }},
 	{"search-field-height", func(d tokens.Density) float32 { return d.SearchFieldHeight }},
 	{"sidebar-search-field-height", func(d tokens.Density) float32 { return d.SidebarSearchFieldHeight }},
 	{"row-height", func(d tokens.Density) float32 { return d.RowHeight }},
-	// The content list row: one entry of a content list of one-line rows,
-	// measured at 32 against the table row's 20, at both settings.
+	// Measured at 32 against the table row's 20, at both settings.
 	{"content-list-row-height", func(d tokens.Density) float32 { return d.ContentListRowHeight }},
-	// The checkbox's row: the square footprint the 16 dp symbol is centred in
-	// and the pointer target both the checkbox and the radio offer. Measured
-	// at 22 against the push button's 24 and the list row's 20, so it is a
-	// number of its own and not either of theirs.
+	// Measured at 22 against the push button's 24 and the list row's 20, so it
+	// is a number of its own and not either of theirs.
 	{"checkbox-row-height", func(d tokens.Density) float32 { return d.CheckboxRowHeight }},
-	// The toolbar control's own height. A bordered control standing in a
-	// toolbar band is 36 on this platform against the dialog control's 24,
-	// measured, so the sheet states it rather than leaving a consumer to
-	// reach for the control height there.
+	// A bordered control in a toolbar band is 36 on this platform against the
+	// dialog control's 24, measured, so the sheet states it.
 	{"toolbar-control-height", func(d tokens.Density) float32 { return d.ToolbarControlHeight }},
 	{"padding-x", func(d tokens.Density) float32 { return d.PaddingX }},
-	// The chip's own title inset: the platform draws no chip, so the
-	// control's measured inset does not apply to it.
+	// The platform draws no chip, so the control's measured inset does not
+	// apply to it.
 	{"chip-padding-x", func(d tokens.Density) float32 { return d.ChipPaddingX }},
-	// The side of a symbol drawn in a control: a value of its own, which no
-	// padding derives. A control has no vertical padding metric: its padding
-	// is what its height leaves around the line.
+	// A value of its own, which no padding derives. A control has no vertical
+	// padding metric: its padding is what its height leaves around the line.
 	{"symbol-size", func(d tokens.Density) float32 { return d.SymbolSize }},
 }
 
-// easeRoles orders the easing presets under their CSS names.
 var easeRoles = []struct {
 	name string
 	pick func(tokens.MotionScale) tokens.Bezier
@@ -353,7 +306,6 @@ var easeRoles = []struct {
 	{"emphasized-decelerate", func(m tokens.MotionScale) tokens.Bezier { return m.EaseEmphasizedDecelerate }},
 }
 
-// durationStops orders the duration stops under their CSS names.
 var durationStops = []struct {
 	name string
 	pick func(tokens.MotionScale) time.Duration
@@ -365,20 +317,15 @@ var durationStops = []struct {
 	{"x-slow", func(m tokens.MotionScale) time.Duration { return m.DurXSlow }},
 }
 
-// cubicBezier renders a Bezier as the CSS cubic-bezier() function.
 func cubicBezier(bz tokens.Bezier) string {
 	return fmt.Sprintf("cubic-bezier(%s, %s, %s, %s)",
 		fnum(bz.P1[0]), fnum(bz.P1[1]), fnum(bz.P2[0]), fnum(bz.P2[1]))
 }
 
-// ms formats a duration as CSS milliseconds.
 func ms(d time.Duration) string {
 	return strconv.FormatFloat(float64(d)/float64(time.Millisecond), 'f', -1, 64) + "ms"
 }
 
-// scaleVars renders the mode-invariant families: fonts, density
-// (comfortable — the :root setting), spacing, radius, the dp shadows (the
-// opt-in cue for floating transients), and the motion set.
 func scaleVars(s Snapshot) []cssVar {
 	vars := []cssVar{
 		{"--font-family", strconv.Quote(s.Typography.Body.Typeface)},
@@ -405,15 +352,11 @@ func scaleVars(s Snapshot) []cssVar {
 	for _, stop := range durationStops {
 		vars = append(vars, cssVar{"--duration-" + stop.name, ms(stop.pick(s.Motion))})
 	}
-	// The focus ring's band width, mode-invariant, which is why it is here
-	// and the ring's COLOUR is not: the ring is drawn in
-	// --platform-keyboard-focus-indicator, which flips with the appearance.
-	// The platform's measured disabled coverage sits beside it: a switched-off
-	// control is its own fill at that coverage over the surface it stands on,
-	// which is a number rather than a colour and belongs to no appearance.
-	// The dialog's corner joins them for the same reason: it is the sheet's
-	// own measured radius, identical in both appearances, and it is not a
-	// stop on the radius scale.
+	// The focus ring's width is mode-invariant, which is why it is here and
+	// the ring's colour is not: --platform-keyboard-focus-indicator flips with
+	// the appearance. The disabled coverage and the dialog's corner are here
+	// for the same reason: each is identical in both appearances, and the
+	// corner is not a stop on the radius scale.
 	vars = append(vars,
 		cssVar{"--focus-ring-width", px(focusRingWidthDp)},
 		cssVar{"--disabled-coverage", coverage(tokens.DisabledCoverage)},
@@ -425,11 +368,9 @@ func scaleVars(s Snapshot) []cssVar {
 	return vars
 }
 
-// navbarBandDp is the depth of the toolbar band a navbar stands in — the
-// same reading patterns/pane carries (pane.BandDp) and patterns/shell hands
-// the bar. It takes no density: the band is the platform's, settled by where
-// the window's control buttons stand, and no setting of how tightly a window
-// sets its rows moves it.
+// The same reading patterns/pane carries (pane.BandDp). It takes no density:
+// the band is the platform's, settled by where the window's control buttons
+// stand.
 //
 // MEASURED: the platform draws the window's control circles nineteen px in
 // from the glass on both axes and the circle is fourteen across, so the band
@@ -437,32 +378,26 @@ func scaleVars(s Snapshot) []cssVar {
 // capture reads, 8 px above a 36 px control and 8 below it.
 const navbarBandDp = 52
 
-// dialogCornerDp is the radius a dialog's surface is rounded at — the same
-// reading patterns/dialog draws (dialog.go, dialogCornerDp).
+// The same reading patterns/dialog draws (dialog.go, dialogCornerDp).
 //
 // MEASURED, save-dialog-{light,dark}.png, the sheet's own corner: a circle
-// fitted to the sub-pixel leading edge the per-row coverage gives, the
-// sheet's hard-edged extremes pinned at x 165.000 and y 188.000. Light
-// r = 27.05, dark r = 27.04, rms 0.37 px over 26 rows apiece, and the
-// circular coverage of the corner block that differs least from the
-// capture's is r = 27 in both appearances.
+// fitted to the sub-pixel leading edge the per-row coverage gives, the sheet's
+// hard-edged extremes pinned at x 165.000 and y 188.000. Light r = 27.05, dark
+// r = 27.04, rms 0.37 px over 26 rows apiece, and the circular coverage of the
+// corner block that differs least from the capture's is r = 27 in both
+// appearances.
 const dialogCornerDp = 27
 
-// dialogButtonWidthDp is the width a dialog's footer lays each of its
-// actions out in — the same reading patterns/dialog spends (dialog.go,
-// dialogButtonWDp).
+// The same reading patterns/dialog spends (dialog.go, dialogButtonWDp).
 //
-// MEASURED, save-dialog-{light,dark}.png: that sheet's two answers span
-// x 359-432 and x 441-514 — 74 px apiece, 8 apart (the footer's own S2 gap)
-// and 20 from the sheet's trailing edge and its foot (the dialog's S5
-// inset). It is the platform's minimum for a dialog button: a title that
-// does not fit widens its button by its own measure, which is what a
-// min-width states and a width would not.
+// MEASURED, save-dialog-{light,dark}.png: that sheet's two answers span x
+// 359-432 and x 441-514 — 74 px apiece, 8 apart (the footer's own S2 gap) and
+// 20 from the sheet's trailing edge and its foot (the dialog's S5 inset). It
+// is the platform's minimum for a dialog button: a title that does not fit
+// widens its button, which is what a min-width states and a width would not.
 const dialogButtonWidthDp = 74
 
-// dialogFooterAirDp is the clear air between a decision's footer hairline and
-// the actions standing under it — the same reading patterns/dialog draws
-// (dialog.go, footerAirDp).
+// The same reading patterns/dialog draws (dialog.go, footerAirDp).
 //
 // MEASURED, save-dialog-{light,dark}.png: the band under that sheet's second
 // hairline runs y 480-544, 65 px, and its push buttons run y 501-524 — 21
@@ -471,30 +406,25 @@ const dialogButtonWidthDp = 74
 // centring of a 24 px control in a 65 px band leaves.
 const dialogFooterAirDp = 21
 
-// focusRingWidthDp is the focus ring's band width — the 4 dp every control in
-// this library draws (components/internal/focus.Width), half of it past the
-// control's own box and half over the control's outermost band. It is
-// identical in every variant because keyboard visibility is not a matter of
-// prominence, and identical at every density because a ring is a keyboard
-// affordance rather than an ornament.
+// The 4 dp every control in this library draws
+// (components/internal/focus.Width). Identical in every variant because
+// keyboard visibility is not a matter of prominence, and identical at every
+// density because a ring is a keyboard affordance rather than an ornament.
 //
 // MEASURED, save-dialog-{light,dark}.png, the focused "Save As:" field: four
 // px on every side of a box running x 264-495, hard-edged, straddling the box.
 const focusRingWidthDp = 4
 
-// coverage formats a 0-255 coverage as a CSS percentage, which is the form
-// color-mix() takes it in: a rule states the platform's own colour at the
-// platform's own coverage and lets the browser composite it over whatever is
-// beneath, exactly as theme/color.Fade and Flatten do on the Gio side.
+// A CSS percentage is the form color-mix() takes: a rule states the platform's
+// own colour at the platform's own coverage and lets the browser composite it
+// over whatever is beneath, as theme/color.Fade and Flatten do on the Gio
+// side.
 func coverage(a uint8) string {
 	return strconv.FormatFloat(math.Round(float64(a)/255*1e4)/100, 'f', -1, 64) + "%"
 }
 
-// densityVars renders one density setting's per-setting metrics. The :root
-// block carries tokens.Comfortable's; the .compact override block carries
-// tokens.Compact's. A control's pointer target is not among them because it
-// is not a metric of its own: a control's target is the box it draws, which
-// --density-control-height already gives.
+// A control's pointer target is not among them: a control's target is the box
+// it draws, which --density-control-height already gives.
 func densityVars(d tokens.Density) []cssVar {
 	var vars []cssVar
 	for _, m := range densityMetrics {
@@ -503,12 +433,10 @@ func densityVars(d tokens.Density) []cssVar {
 	return vars
 }
 
-// block renders one selector's declarations.
-// kindOther is the Claude Design pane's kind marker for custom properties
-// its token classifier cannot type on its own — the easing curves and
-// durations. Without the marker the pane's self-check re-adds it by hand on
-// every pass and the next regeneration wipes it again; emitting it here is
-// the durable half of that handshake.
+// The Claude Design pane's kind marker for custom properties its token
+// classifier cannot type on its own: the easing curves and durations. Without
+// the marker the pane's self-check re-adds it by hand on every pass and the
+// next regeneration wipes it again.
 const kindOther = "/* @kind other */"
 
 func block(b *strings.Builder, selector string, vars []cssVar) {
@@ -524,22 +452,16 @@ func block(b *strings.Builder, selector string, vars []cssVar) {
 	b.WriteString("}\n")
 }
 
-// stylesCSS renders the full token sheet: the platform's light set and
-// every mode-invariant scale under :root, the platform's dark set under
-// .dark, and the compact density metrics under .compact. The two class
-// blocks are orthogonal switches — .dark flips the colours, .compact flips
-// the per-setting density metrics — so a surface can be any of the four
-// combinations.
+// The reference project records its token families but not its dark-mode
+// selector, so the sheet uses class overrides, and .compact follows the same
+// pattern.
 func stylesCSS(s Snapshot) string {
 	var b strings.Builder
 	b.WriteString("/* Generated by theme/export (cmd/vg-tokens). Do not edit. */\n\n")
-	// The faces behind --font-family and --font-family-code, self-hosted in
-	// the bundle's fonts/ directory: the same Roboto regular and medium the
-	// Gio applications embed, and the font repo's Roboto Mono. Without these
-	// rules the design surface renders every specimen in a substitute face —
-	// claude.ai/design flags the family as a missing brand font — and a
-	// mirror scored against substitute-shaped text measures the machine, not
-	// the mirror. Weights 400 and 500 are the only ones the token sheet uses.
+	// Self-hosted in the bundle's fonts/ directory. Without these rules the
+	// design surface renders every specimen in a substitute face, and a mirror
+	// scored against substitute-shaped text measures the machine, not the
+	// mirror. Weights 400 and 500 are the only ones the token sheet uses.
 	fontFace := func(family, weight, file string) {
 		fmt.Fprintf(&b, "@font-face {\n  font-family: %s;\n  font-weight: %s;\n  font-style: normal;\n  src: url(\"fonts/%s\") format(\"truetype\");\n}\n", strconv.Quote(family), weight, file)
 	}
@@ -560,65 +482,22 @@ func stylesCSS(s Snapshot) string {
 	return b.String()
 }
 
-// componentClasses is the class layer: the component vocabulary the design surface composes screens from, defined
-// entirely over the tokens above.
+// The Gio side flattens each name onto the surface the component stands on,
+// and CSS composites a translucent border or outline over whatever the
+// painting order puts under it. Where the two agree — a hairline over the
+// control's own fill — the rule lets the element's background paint under the
+// border, as CSS does by default. Where the Gio side flattens onto the surface
+// instead of the control's fill — the text field's focus ring, the checkbox's
+// edge — the rule sets background-clip: padding-box, so the fill stops at the
+// padding box and the edge composites over the page.
 //
-// It mirrors the Gio components, which are the sources of truth, and since
-// Phase CE every colour in it is the platform's own name for what that
-// element is on the platform — the same mapping components/button,
-// components/input, components/badge and the patterns took. Nothing is
-// derived here: every value is a platform name.
-//
-// A coverage composites the same on both sides, which is what lets the
-// sheet name a platform colour and stop. AppKit's labels, seams, overlays
-// and focus ring are a colour at a coverage over whatever lies beneath; a
-// browser composites #rrggbbaa in encoded sRGB, and so does the platform,
-// and so does theme/color.Flatten, which is what the Gio side calls before
-// it hands the rasterizer an opaque fill. So a rule may name the coverage
-// directly and let the browser do the flattening — with one geometric
-// proviso: the Gio side flattens each name onto the surface the component
-// actually stands on (its Surface property), and CSS composites a
-// translucent border or outline over whatever the painting order puts
-// under it. Where the two agree — a hairline over the control's own fill —
-// the rule lets the element's background paint under the border, as CSS
-// does by default. Where the Gio side flattens onto the surface INSTEAD of
-// the control's fill — the text field's focus ring, the checkbox's edge —
-// the rule sets background-clip: padding-box, so the fill stops at the
-// padding box and the edge composites over the page. That pair of clips is
-// the whole of what replaced the old --surface-* inheritance chain: a
-// control no longer asks which level hosts it, because the browser already
-// knows what is under the pixel.
-//
-// The states are the platform's own answers. A press lays
-// --platform-press-overlay over whatever fill the variant carries, and
-// over the page where it carries none, which is how a ghost gets a fill at
-// all. Focus is the ring: --platform-keyboard-focus-indicator at
-// --focus-ring-width on the control's own outline, the same band in every
-// variant. Disabled fades a fill to the push button's own at
-// --disabled-coverage over the surface the control stands on and takes every
-// foreground to --platform-disabled-control-text.
-//
-// The pointer overlays and the switched-off fade are the platform's answers
-// too, and this sheet states them the way the components draw them: hover
-// lays --platform-hover-overlay over whatever fill the variant carries, a
-// press lays --platform-press-overlay there instead, and a switched-off
-// control is the push button's own fill at --disabled-coverage over the
-// surface it stands on. The switched-off checkbox and radio button take
-// --platform-disabled-control-fill, the box's own measured fill. A coverage over a fill is what color-mix() renders
-// and what theme/color.Fade computes, so the two sides land on the same
-// pixel.
-//
-// No rule in this layer adds letter spacing. A type role adds no tracking,
-// and the library's typeset lays a label out at the role's size, weight and
-// line height alone.
+// No rule in this layer adds letter spacing: a type role adds no tracking.
 //
 // Every pointer/keyboard state rule also carries a forcing twin class
-// (.is-hover, .is-active, .is-focus, .is-checked) grouped into the same
-// rule. A static component page cannot press itself, and duplicating the
-// declarations in the page would fork the resolution; a grouped selector
-// emitted by this generator shares the exact declarations with the live
-// pseudo-class, so a forced specimen provably renders as the live state.
-// Disabled needs no twin: the pages force it with the native attribute.
+// (.is-hover, .is-active, .is-focus, .is-checked) grouped into the same rule.
+// A static component page cannot press itself, and duplicating the
+// declarations in the page would fork the resolution. Disabled needs no twin:
+// the pages force it with the native attribute.
 const componentClasses = `/* ---- Component classes ----
    The class vocabulary, built only on the tokens above, and every colour in
    it the platform's own name. .btn mirrors components/button: filled by

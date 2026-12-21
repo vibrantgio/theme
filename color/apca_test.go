@@ -6,13 +6,9 @@ import (
 	"testing"
 )
 
-// TestAPCAPublishedVectors verifies APCA against the published APCA-W3
-// 0.0.98G-4g test vectors from the reference implementation's README
-// (github.com/Myndex/apca-w3, "USAGE — the four-pair example set" and the
-// values its live tool reports for these colours). The expectations are the
-// reference implementation's full-precision outputs; agreement to 1e-6
-// demonstrates the constants and curve are the published ones, not merely
-// close.
+// The test vectors of the apca-w3 README ("USAGE — the four-pair example set")
+// and the values its live tool reports, at full precision. Agreement to 1e-6
+// shows that the constants and curve are the published ones, not merely close.
 func TestAPCAPublishedVectors(t *testing.T) {
 	hex := func(r, g, b uint8) stdcolor.NRGBA { return stdcolor.NRGBA{r, g, b, 0xff} }
 	cases := []struct {
@@ -36,9 +32,6 @@ func TestAPCAPublishedVectors(t *testing.T) {
 	}
 }
 
-// TestAPCAConventions verifies the formula's structural behaviour: the sign
-// convention, the identical-pair zero, the low-contrast clip, and that
-// alpha is ignored.
 func TestAPCAConventions(t *testing.T) {
 	white := stdcolor.NRGBA{0xff, 0xff, 0xff, 0xff}
 	black := stdcolor.NRGBA{0x00, 0x00, 0x00, 0xff}
@@ -63,9 +56,7 @@ func TestAPCAConventions(t *testing.T) {
 	}
 }
 
-// TestMagnitudeDropsPolarity pins |Lc| against the same published pairs: the
-// magnitude of a pairing is the same number whichever of the two is set on
-// the other, up to the curve's own polarity difference.
+// Up to the curve's own polarity difference.
 func TestMagnitudeDropsPolarity(t *testing.T) {
 	hex := func(r, g, b uint8) stdcolor.NRGBA { return stdcolor.NRGBA{r, g, b, 0xff} }
 	cases := []struct {
@@ -85,10 +76,8 @@ func TestMagnitudeDropsPolarity(t *testing.T) {
 	}
 }
 
-// TestBestOnTakesTheGreaterMagnitude verifies the choice rule on the pairing
-// that forced it: over the platform's own blue #007AFF, white reads at
-// |Lc| 72.0 and black at 37.6, so the label is white — the reverse of what a
-// luminance ratio ranks. Ties keep the first candidate offered.
+// Over the platform's #007AFF, white reads at |Lc| 72.0 and black at 37.6: the
+// reverse of what a luminance ratio ranks.
 func TestBestOnTakesTheGreaterMagnitude(t *testing.T) {
 	white := stdcolor.NRGBA{0xff, 0xff, 0xff, 0xff}
 	black := stdcolor.NRGBA{0x00, 0x00, 0x00, 0xff}
@@ -105,7 +94,6 @@ func TestBestOnTakesTheGreaterMagnitude(t *testing.T) {
 	if got := BestOn(deep, black, white); got != white {
 		t.Errorf("BestOn(#22004E, black, white) = %v, want white", got)
 	}
-	// Equals keep the first offered.
 	if got := BestOn(blue, white, white); got != white {
 		t.Errorf("BestOn with two equal candidates = %v, want the first", got)
 	}

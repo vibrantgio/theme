@@ -1,14 +1,3 @@
-// Command vg-tokens writes the Claude Design project layout — theme.json,
-// styles.css, readme.md and the foundation pages under foundations/ — for a
-// theme theme into a target directory.
-//
-// Usage:
-//
-//	vg-tokens [-out dir] [-color #rrggbb]
-//
-// With no flags it serialises theme.Default() into ./design. -color rebuilds
-// the platform set's accent rows for another theme colour; everything else
-// stays the default.
 package main
 
 import (
@@ -48,7 +37,6 @@ func main() {
 	fmt.Printf("wrote %s: theme.json, styles.css, readme.md, foundations/{color,type,layout}.html\n", *out)
 }
 
-// parseColor accepts #rrggbb or rrggbb.
 func parseColor(s string) (stdcolor.NRGBA, error) {
 	hex, _ := strings.CutPrefix(s, "#")
 	var r, g, b uint8

@@ -9,8 +9,7 @@ import (
 	"github.com/vibrantgio/theme/a11y"
 )
 
-// fakeSource returns successive values from vals on each Read call,
-// repeating the last value once the slice is exhausted.
+// Stands in for the OS: it repeats the last value once the slice is exhausted.
 type fakeSource struct {
 	vals []a11y.A11yPrefs
 	n    int
@@ -92,7 +91,6 @@ func TestFromSourceDeduplicates(t *testing.T) {
 	b := a11y.A11yPrefs{HighContrast: true}
 	src := &fakeSource{vals: []a11y.A11yPrefs{a, a, b}}
 
-	// Take(2) should collect [a, b] — the duplicate a is filtered.
 	got, err := collect(a11y.FromSource(src, time.Millisecond).Take(2))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

@@ -9,29 +9,21 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// lowerCamel spells a Go field name the way theme.json spells it: the same
-// word run with its first letter lowered.
 func lowerCamel(name string) string {
 	return strings.ToLower(name[:1]) + name[1:]
 }
 
-// TestEveryDensityFieldReachesTheSheetAndTheFile walks tokens.Density by
-// reflection and fails if a field reaches neither output. A metric the token
-// set carries and the bundle drops is a length a consumer cannot ask for and
-// a number theme.json cannot reproduce — and the bundle has lost three of
-// them that way, each added to the Go struct through the field walkers and
-// each left out of the two emitters here because both spell their fields out
-// by hand. Spelling them out is deliberate: the order and the prose per field
-// are the sheet's, not reflection's. What this walk adds is that the hand
-// cannot forget one.
+// Both emitters spell their fields out by hand on purpose: the order and the
+// prose per field are the sheet's, not reflection's. This walk makes sure the
+// hand cannot forget one.
 func TestEveryDensityFieldReachesTheSheetAndTheFile(t *testing.T) {
 	cssNames := map[string]func(tokens.Density) float32{}
 	for _, m := range densityMetrics {
 		cssNames[m.name] = m.pick
 	}
 
-	// theme.json's metrics, read back off the emitted file rather than off the
-	// struct, so a field that carries no json tag is caught too.
+	// Read back off the emitted file rather than off the struct, so a field
+	// that carries no json tag is caught too.
 	raw, err := json.Marshal(densityMetricsOf(tokens.Comfortable))
 	if err != nil {
 		t.Fatalf("marshal DensityMetrics: %v", err)
@@ -81,9 +73,8 @@ func TestEveryDensityFieldReachesTheSheetAndTheFile(t *testing.T) {
 		}
 	}
 
-	// The chip height is the one entry with no field behind it: it is a
-	// method, so that the relation to the control height is stated once and
-	// no Density value can carry a chip height that has come loose from it.
+	// The one entry with no field behind it: the chip height is a method, so
+	// that its relation to the control height is stated once.
 	if _, ok := cssNames["chip-height"]; !ok {
 		t.Error("the sheet drops --density-chip-height, which tokens.Density states as a method rather than a field")
 	}

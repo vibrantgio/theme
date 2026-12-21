@@ -8,10 +8,8 @@ import (
 	"github.com/vibrantgio/theme/color"
 )
 
-// TestRelativeLuminanceAnchors pins relative luminance at the values its own
-// numbers force: black 0, white 1, and each pure primary exactly its
-// luminance coefficient (channel 1.0 linearizes to 1.0 in both piecewise
-// branches' meeting of the formula).
+// Each pure primary is exactly its luminance coefficient: channel 1.0
+// linearizes to 1.0.
 func TestRelativeLuminanceAnchors(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -28,7 +26,6 @@ func TestRelativeLuminanceAnchors(t *testing.T) {
 			t.Errorf("RelativeLuminance(%s) = %.13f, want %g", c.name, got, c.want)
 		}
 	}
-	// Alpha is documented as ignored.
 	opaque := stdcolor.NRGBA{R: 0x67, G: 0x50, B: 0xa4, A: 0xff}
 	translucent := stdcolor.NRGBA{R: 0x67, G: 0x50, B: 0xa4, A: 0x40}
 	if color.RelativeLuminance(opaque) != color.RelativeLuminance(translucent) {

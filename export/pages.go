@@ -10,20 +10,12 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The foundation pages are static HTML that reads only from the emitted
-// token sheet: every colour, size, radius, shadow and font value in a style
-// position is a var(--...) reference into ../styles.css, so regenerating the
-// sheet for another theme colour reflows every page with no page edit. The only
-// literal token values in a page are annotation text — hexes, px numbers and
-// contrast measurements printed for the reader — which the generator
-// computes from the Snapshot at generation time. Chrome CSS (flex, grid,
-// margins for the specimen scaffolding) uses tokens where a token fits and
-// token-free units (rem, thin) elsewhere; it never carries a literal colour
-// or px length, and the page test enforces exactly that.
+// Every colour, size, radius, shadow and font value in a style position is a
+// var() reference into ../styles.css, so regenerating the sheet for another
+// theme colour reflows every page with no page edit. Chrome CSS uses
+// token-free units (rem, thin) where no token fits and never a literal colour
+// or px length; the page test enforces that.
 
-// chromeCSS is the scaffolding shared by every foundation page. No literal
-// hex colours and no literal px lengths: colours, sizes, spacing and radii
-// all resolve through the token sheet.
 const chromeCSS = `body {
   margin: 0;
   background: var(--platform-window-background);
@@ -95,20 +87,13 @@ h3 {
 }
 `
 
-// page wraps a body in the shared skeleton: the sheet link (foundations/ is
-// a subdirectory, so the sheet is ../styles.css), the chrome, a masthead
-// with the light/dark toggle, and the toggle script that flips the .dark
-// class on the root element — the sheet's .dark override block restyles
-// everything var()-driven from there.
+// foundations/ is a subdirectory, so the sheet is ../styles.css.
 func page(title, heading, intro, style, body string) string {
 	var b strings.Builder
 	// The @dsCard marker must be the file's first line: claude.ai/design's
-	// pane renders cards, not files, and it builds its card index from this
-	// comment. A page without it uploads fine and then never appears in the
-	// UI — the failure mode is silent, which is why the marker is emitted
-	// here rather than remembered. The parser takes exactly this group-only
-	// form; a first attempt with an extra name="…" attribute produced no
-	// card, so the card's display name comes from the page, not the marker.
+	// pane builds its card index from it, and a page without it uploads fine
+	// and then never appears. The parser takes exactly this group-only form:
+	// an extra name="…" attribute produces no card.
 	b.WriteString("<!-- @dsCard group=\"Foundations\" -->\n")
 	b.WriteString("<!doctype html>\n<html lang=\"en\">\n<head>\n")
 	b.WriteString("<meta charset=\"utf-8\">\n")
@@ -131,27 +116,22 @@ func page(title, heading, intro, style, body string) string {
 	return b.String()
 }
 
-// lcStr formats an APCA Lc measurement in the signed convention: positive
-// dark-on-light, negative light-on-dark.
 func lcStr(text, surface stdcolor.NRGBA) string {
 	return fmt.Sprintf("%.1f", color.APCA(text, surface))
 }
 
-// modeHex annotates one token's value in both modes, labelled, because text
-// cannot flip with a CSS class the way a painted swatch does.
+// Both modes, labelled, because text cannot flip with a CSS class the way a
+// painted swatch does.
 func modeHex(light, dark stdcolor.NRGBA) string {
 	return fmt.Sprintf("L %s · D %s", hexRGB(light), hexRGB(dark))
 }
 
-// contrastRow renders one measured text pair as a table row: the pair's APCA
-// Lc in both modes, which is the whole of what the palette is gated on.
 func contrastRow(b *strings.Builder, name string, lightText, lightSurface, darkText, darkSurface stdcolor.NRGBA) {
 	fmt.Fprintf(b, "<tr><th scope=\"row\">%s</th><td>%s</td><td>%s</td></tr>\n",
 		html.EscapeString(name),
 		lcStr(lightText, lightSurface), lcStr(darkText, darkSurface))
 }
 
-// colorPageCSS is the colour page's specimen scaffolding.
 const colorPageCSS = `.platform-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
@@ -215,14 +195,8 @@ const colorPageCSS = `.platform-grid {
 }
 `
 
-// colorHTML renders foundations/color.html: the platform's colour set, one
-// swatch per name, both appearances printed, and the measured contrast of
-// the pairs the platform itself puts together.
-//
-// It is a listing and not a system. The values are read off the platform,
-// so there is nothing to explain about how one was derived from another:
-// what a page can usefully add is the name, the two values, and what each
-// name reads at where the platform pairs it with a fill.
+// A listing and not a system: the values are read off the platform, so no
+// derivation needs explaining.
 func colorHTML(s Snapshot) string {
 	var b strings.Builder
 	b.WriteString("<section>\n<h2>The platform\u2019s colour set</h2>\n")
@@ -237,9 +211,8 @@ func colorHTML(s Snapshot) string {
 	}
 	b.WriteString("</div>\n</section>\n")
 
-	// The measured pairs: a foreground name over the fill the platform puts
-	// it on, flattened first, because every one of these foregrounds is a
-	// coverage and APCA can only be handed an opaque colour.
+	// Flattened first, because every one of these foregrounds is a coverage
+	// and APCA can only be handed an opaque colour.
 	b.WriteString("<section>\n<h2>Measured contrast</h2>\n")
 	b.WriteString("<p class=\"intro\">APCA Lc is the one contrast measure (signed: negative means light-on-dark). Each foreground is flattened over the fill beneath it in encoded sRGB first, the way the platform composites it.</p>\n")
 	b.WriteString("<table class=\"contrast\">\n<thead>\n")
@@ -259,10 +232,8 @@ func colorHTML(s Snapshot) string {
 	return page("Colour — Vibrant Gio foundations", "Colour", intro, colorPageCSS, b.String())
 }
 
-// platformPairs are the foreground/fill pairings the platform itself makes,
-// which are the only pairings a listing of its names can honestly measure:
-// a label on the plane it is set on, a control's text on the control's own
-// fill, the text the platform names for a fill its accent paints.
+// The pairings the platform itself makes are the only pairings a listing of
+// its names can honestly measure.
 var platformPairs = []struct {
 	name       string
 	text, fill func(tokens.PlatformColors) stdcolor.NRGBA
@@ -294,7 +265,6 @@ var platformPairs = []struct {
 	{"disabled control text on the push button", func(p tokens.PlatformColors) stdcolor.NRGBA { return p.DisabledControlText }, func(p tokens.PlatformColors) stdcolor.NRGBA { return p.PushButtonFill }},
 }
 
-// typePageCSS is the type page's specimen scaffolding.
 const typePageCSS = `.type-role {
   margin: var(--space-8) 0;
   border-bottom: thin solid var(--platform-separator);
@@ -305,12 +275,9 @@ const typePageCSS = `.type-role {
 }
 `
 
-// typeHTML renders foundations/type.html: every exported type style at its
-// real size, weight and line height, each styled entirely through its
-// --font-<role>-* vars and annotated with the numbers. A role adds no
-// tracking, so no specimen sets letter spacing.
-// The code specimen additionally names its own family through
-// var(--font-family-code) — the one role that does not inherit the body face.
+// A role adds no tracking, so no specimen sets letter spacing. The code
+// specimen names its own family through var(--font-family-code): it is the one
+// role that does not inherit the body face.
 func typeHTML(s Snapshot) string {
 	var b strings.Builder
 	for _, role := range typeRoles {
@@ -337,7 +304,6 @@ func typeHTML(s Snapshot) string {
 	return page("Type — Vibrant Gio foundations", "Type", intro, typePageCSS, b.String())
 }
 
-// layoutPageCSS is the layout page's specimen scaffolding.
 const layoutPageCSS = `.space-row {
   display: flex;
   align-items: center;
@@ -499,10 +465,6 @@ const layoutPageCSS = `.space-row {
 }
 `
 
-// layoutHTML renders foundations/layout.html: the spacing scale as sized
-// bars, the control metrics at both density settings side by side and the
-// radius scale on sample boxes, each specimen sized, padded or rounded by
-// its var.
 func layoutHTML(s Snapshot) string {
 	var b strings.Builder
 

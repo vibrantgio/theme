@@ -13,16 +13,12 @@ import (
 	"github.com/vibrantgio/theme/theme"
 )
 
-// pageFiles are the foundation pages Write must emit, relative to the
-// project root.
 var pageFiles = []string{
 	filepath.Join("foundations", "color.html"),
 	filepath.Join("foundations", "type.html"),
 	filepath.Join("foundations", "layout.html"),
 }
 
-// writeProject writes the default theme's full project into a temp dir and
-// returns the snapshot, the parsed sheet and the page sources by name.
 func writeProject(t *testing.T) (Snapshot, map[string]map[string]string, map[string]string) {
 	t.Helper()
 	snap, err := Capture(theme.Default())
@@ -53,10 +49,6 @@ func writeProject(t *testing.T) (Snapshot, map[string]map[string]string, map[str
 
 var varRefRE = regexp.MustCompile(`var\((--[a-zA-Z0-9-]+)\)`)
 
-// TestPageVarClosure asserts every var() reference in every page resolves in
-// the emitted sheet's :root block — a page can never name a token the sheet
-// does not declare — and that every referenced colour variable is also
-// overridden in .dark, so the toggle restyles all of them.
 func TestPageVarClosure(t *testing.T) {
 	_, sheet, pages := writeProject(t)
 	root, dark := sheet[":root"], sheet[".dark"]
@@ -86,12 +78,8 @@ var (
 	pxLitRE      = regexp.MustCompile(`\d(?:\.\d+)?px\b`)
 )
 
-// TestPagesNoHardCodedTokenValues enforces the task's rule: the pages read
-// only from the token sheet. In every style context — <style> blocks and
-// style attributes — no literal hex colour and no literal px length may
-// appear; token values reach styling exclusively through var() references.
-// (Hexes and px numbers in annotation text are reader-facing data, not
-// styling, and are out of scope by construction.)
+// Hexes and px numbers in annotation text are reader-facing data, not styling,
+// so they are out of scope.
 func TestPagesNoHardCodedTokenValues(t *testing.T) {
 	_, _, pages := writeProject(t)
 	for _, name := range pageFiles {
@@ -118,9 +106,6 @@ func TestPagesNoHardCodedTokenValues(t *testing.T) {
 	}
 }
 
-// TestPagesDarkToggle asserts each page links the shared sheet relatively
-// and carries the light/dark toggle script flipping .dark on the root
-// element — the mechanism the dark render confirmation rests on.
 func TestPagesDarkToggle(t *testing.T) {
 	_, _, pages := writeProject(t)
 	for _, name := range pageFiles {
@@ -134,18 +119,12 @@ func TestPagesDarkToggle(t *testing.T) {
 	}
 }
 
-// wantRow renders a contrast table row the way the colour page must,
-// written out independently so the page and the test cannot drift together:
-// APCA Lc, signed, one decimal, light then dark.
+// Written out independently, so the page and the test cannot drift together.
 func wantRow(name string, lt, lg, dt, dg stdcolor.NRGBA) string {
 	return fmt.Sprintf(`<tr><th scope="row">%s</th><td>%.1f</td><td>%.1f</td></tr>`,
 		name, color.APCA(lt, lg), color.APCA(dt, dg))
 }
 
-// TestColorPageAnnotatesContrast asserts the colour page carries the
-// measured APCA Lc, in both appearances, for every pairing the platform
-// itself makes — each foreground flattened over the fill beneath it first,
-// which is the only form APCA can be handed.
 func TestColorPageAnnotatesContrast(t *testing.T) {
 	snap, _, pages := writeProject(t)
 	src := pages[filepath.Join("foundations", "color.html")]
@@ -161,9 +140,6 @@ func TestColorPageAnnotatesContrast(t *testing.T) {
 	}
 }
 
-// TestColorPageAnnotatesBothModeValues spot-checks that swatch annotations
-// carry both appearances' hexes, labelled, since text cannot flip with the
-// class.
 func TestColorPageAnnotatesBothModeValues(t *testing.T) {
 	snap, _, pages := writeProject(t)
 	src := pages[filepath.Join("foundations", "color.html")]
@@ -175,9 +151,6 @@ func TestColorPageAnnotatesBothModeValues(t *testing.T) {
 	}
 }
 
-// TestReadmeNamesFamilies asserts readme.md names every token family the
-// sheet emits, deriving the expected mentions from the same tables the
-// emitter renders from.
 func TestReadmeNamesFamilies(t *testing.T) {
 	snap, sheet, pages := writeProject(t)
 	readme := pages["readme.md"]
@@ -216,9 +189,8 @@ func TestReadmeNamesFamilies(t *testing.T) {
 		}
 	}
 
-	// Paranoia in the other direction: every variable the sheet actually
-	// emits must be documented, so a new family cannot ship unnamed. Each
-	// variable maps to the string the readme must contain for it.
+	// Every variable the sheet emits must be documented, so a new family
+	// cannot ship unnamed.
 	for name := range sheet[":root"] {
 		mention := name // --platform-*, --space-*, --radius-*: listed in full
 		if role, metric, ok := fontMetric(name); ok {
@@ -233,9 +205,6 @@ func TestReadmeNamesFamilies(t *testing.T) {
 	}
 }
 
-// TestLayoutPageDensity asserts the layout page's contract: the control
-// metrics render at BOTH density settings — the compact column is the same
-// markup inside a .compact wrapper, exercising the sheet's override block.
 func TestLayoutPageDensity(t *testing.T) {
 	_, _, pages := writeProject(t)
 	src := pages[filepath.Join("foundations", "layout.html")]
@@ -250,8 +219,7 @@ func TestLayoutPageDensity(t *testing.T) {
 	}
 }
 
-// fontMetric splits a --font-<role>-<metric> variable into the role name
-// and its metric suffix; --font-family is not a per-role metric.
+// --font-family is not a per-role metric.
 func fontMetric(name string) (role, metric string, ok bool) {
 	base, found := strings.CutPrefix(name, "--font-")
 	if !found || name == "--font-family" {

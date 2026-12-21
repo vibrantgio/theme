@@ -12,16 +12,10 @@ func nrgba(hex uint32, a uint8) stdcolor.NRGBA {
 	return stdcolor.NRGBA{R: uint8(hex >> 16), G: uint8(hex >> 8), B: uint8(hex), A: a}
 }
 
-// TestFlattenReproducesTheCapturedComposites pins the blend against pixels
-// read off save-dialog-{light,dark}.png in the organization's macOS
-// reference rather than computed here. Each row is a glyph core repeated
-// across a run of the capture, surrounded by the flat plane it stands on.
-//
-// The alpha is the platform's own eight-bit coverage, which is 216 for
-// labelColor and 140 for secondaryLabelColor: the catalogue records alpha to
-// two decimals, so tokens.PlatformColors carries round(0.85×255) = 217 for
-// the label and lands one 255th off each of these bytes — the gap the
-// platform set's own doc comment records. The blend itself is exact.
+// Pixels read off save-dialog-{light,dark}.png of the macOS reference, not
+// computed here: each row is a glyph core repeated across a run of the
+// capture, on the flat plane it stands on. The alpha is the platform's own
+// eight-bit coverage, 216 for labelColor and 140 for secondaryLabelColor.
 func TestFlattenReproducesTheCapturedComposites(t *testing.T) {
 	for _, tc := range []struct {
 		name              string
@@ -47,11 +41,6 @@ func TestFlattenReproducesTheCapturedComposites(t *testing.T) {
 	}
 }
 
-// TestFlattenIsNotTheLinearBlend: the label the platform puts at #272727 on
-// white is #6c6c6c when the same coverage is mixed in linear light, which is
-// where Gio's rasterizer mixes a translucent fill it is handed. The two are
-// not a shade apart, so handing the rasterizer the platform's alpha is not a
-// rounding difference — it is a different colour.
 func TestFlattenIsNotTheLinearBlend(t *testing.T) {
 	white := nrgba(0xffffff, 0xff)
 	got := color.Flatten(nrgba(0x000000, 216), white)
@@ -63,9 +52,6 @@ func TestFlattenIsNotTheLinearBlend(t *testing.T) {
 	}
 }
 
-// TestFlattenAtTheEndsOfCoverage: no coverage is the surface and full
-// coverage is the foreground, both exactly, so a caller can hand Flatten any
-// alpha without special-casing either end.
 func TestFlattenAtTheEndsOfCoverage(t *testing.T) {
 	surface := nrgba(0x1E293B, 0xff)
 	for _, foreground := range []uint32{0x000000, 0xFFFFFF, 0x5C5C5C, 0x3B82F6} {
@@ -78,8 +64,6 @@ func TestFlattenAtTheEndsOfCoverage(t *testing.T) {
 	}
 }
 
-// TestFlattenIsMonotonicInCoverage: raising coverage moves the composite
-// toward the foreground and never away from it, on every channel.
 func TestFlattenIsMonotonicInCoverage(t *testing.T) {
 	for _, tc := range []struct{ foreground, surface uint32 }{
 		{0x131313, 0xF6F6F6}, {0xEEEEEE, 0x181818}, {0x5C5C5C, 0xE8E8E8},
@@ -98,10 +82,6 @@ func TestFlattenIsMonotonicInCoverage(t *testing.T) {
 	}
 }
 
-// TestLinearCoverageMissesByTheRecordedBound pins both halves of the fit:
-// the coverage each named overlay is handed, and the worst it can miss on
-// any surface byte. The bound is the doc comment's, and the whole reason an
-// overlay that can read what is beneath it flattens per pixel instead.
 func TestLinearCoverageMissesByTheRecordedBound(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -141,8 +121,7 @@ func TestLinearCoverageMissesByTheRecordedBound(t *testing.T) {
 	}
 }
 
-// gioBlend predicts what a renderer blending in linear light lands when it is
-// handed black at coverage over an opaque grey surface: the hardware decodes
+// Stands in for a renderer that blends in linear light: the hardware decodes
 // the surface byte, mixes, and encodes the result again.
 func gioBlend(coverage, surface uint8) uint8 {
 	lin := func(c float64) float64 {
@@ -161,10 +140,6 @@ func gioBlend(coverage, surface uint8) uint8 {
 	return uint8(math.Round(enc(kept*lin(float64(surface)/255)) * 255))
 }
 
-// TestFadeScalesTheCoverageItIsGiven: Fade is the one arithmetic a control
-// drawn at less than full strength uses. An opaque fill comes back at the
-// coverage asked for; a colour already carrying one comes back at that
-// coverage scaled; and the two ends return the value unchanged.
 func TestFadeScalesTheCoverageItIsGiven(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

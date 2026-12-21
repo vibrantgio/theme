@@ -18,17 +18,12 @@ import (
 
 var harbourRed = color.NRGBA{R: 0xe8, G: 0x11, B: 0x2d, A: 0xff}
 
-// file names a file inside a fresh temporary directory. Nothing here ever
-// touches the real config directory: the package's own path is asserted
-// once, by name, in TestThePathIsOneSharedFileUnderTheConfigDir.
+// Nothing here ever touches the real config directory.
 func file(t *testing.T) string {
 	t.Helper()
 	return filepath.Join(t.TempDir(), "theme.json")
 }
 
-// TestAKeptColourRegeneratesBothSchemesExactly is the whole promise of
-// keeping one colour: what comes back off disk rebuilds the platform's
-// accent rows to the same values, field for field, as what went in.
 func TestAKeptColourRebuildsTheAccentRowsExactly(t *testing.T) {
 	path := file(t)
 	if err := brand.SaveTo(path, brand.Brand{ThemeColor: harbourRed, Source: "harbour.jpg"}); err != nil {
@@ -51,9 +46,6 @@ func TestAKeptColourRebuildsTheAccentRowsExactly(t *testing.T) {
 	}
 }
 
-// TestProvenanceSurvivesTheRoundTrip: the file has to be able to say what it
-// is months later, so where the colour came from and when it was kept come
-// back too.
 func TestProvenanceSurvivesTheRoundTrip(t *testing.T) {
 	path := file(t)
 	kept := time.Date(2026, 8, 19, 11, 4, 31, 0, time.UTC)
@@ -72,8 +64,6 @@ func TestProvenanceSurvivesTheRoundTrip(t *testing.T) {
 	}
 }
 
-// TestTheFileSpellsItsColourTheWayTheExportDoes pins the one thing another
-// reader has to agree with: the key and the spelling of the colour.
 func TestTheFileSpellsItsColourTheWayTheExportDoes(t *testing.T) {
 	path := file(t)
 	if err := brand.SaveTo(path, brand.Brand{ThemeColor: harbourRed}); err != nil {
@@ -98,9 +88,6 @@ func TestTheFileSpellsItsColourTheWayTheExportDoes(t *testing.T) {
 	}
 }
 
-// TestAFileUnderTheRetiredKeyStillLoads: the colour was written under "seed"
-// before it took its own name. One release of files carry that key, and a
-// reader that refused them would lose a person's chosen colour.
 func TestAFileUnderTheRetiredKeyStillLoads(t *testing.T) {
 	path := file(t)
 	if err := os.WriteFile(path, []byte(`{"seed": "#e8112d", "mono": "JetBrains Mono"}`), 0o600); err != nil {
@@ -115,10 +102,6 @@ func TestAFileUnderTheRetiredKeyStillLoads(t *testing.T) {
 	}
 }
 
-// TestAnExportedThemeJSONIsAKeptBrand: the exported project's theme.json
-// names its theme colour under the same key in the same spelling, so it loads here
-// without translation — which is why this file has that name and no other
-// format was minted for it.
 func TestAnExportedThemeJSONIsAKeptBrand(t *testing.T) {
 	th, err := system.FromSourceTheme(fixed{}, time.Hour, system.WithThemeColor(harbourRed)).First()
 	if err != nil {
@@ -147,8 +130,6 @@ func TestAnExportedThemeJSONIsAKeptBrand(t *testing.T) {
 	}
 }
 
-// TestNothingKeptIsExactlyTheDefaultPalette: an application that has never
-// been given a brand must behave as though this package were not there.
 func TestNothingKeptIsExactlyTheDefaultPalette(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "absent.json")
 	b, ok, err := brand.LoadFrom(path)
@@ -161,9 +142,6 @@ func TestNothingKeptIsExactlyTheDefaultPalette(t *testing.T) {
 	assertDefaults(t, brand.KeptFrom(path))
 }
 
-// TestAFileThatWillNotParseIsNotACrash: every shape of damage a hand-edited
-// or half-written file can have leaves the application on the defaults, and
-// says why to a caller that asks.
 func TestAFileThatWillNotParseIsNotACrash(t *testing.T) {
 	for _, tc := range []struct{ name, body string }{
 		{"empty", ""},
@@ -188,8 +166,6 @@ func TestAFileThatWillNotParseIsNotACrash(t *testing.T) {
 	}
 }
 
-// TestABadTimestampCostsTheProvenanceAndNotTheBrand: the colour is what the
-// file is for, and it parsed.
 func TestABadTimestampCostsTheProvenanceAndNotTheBrand(t *testing.T) {
 	path := file(t)
 	if err := os.WriteFile(path, []byte(`{"themeColour": "#e8112d", "saved": "last tuesday"}`), 0o644); err != nil {
@@ -207,9 +183,6 @@ func TestABadTimestampCostsTheProvenanceAndNotTheBrand(t *testing.T) {
 	}
 }
 
-// TestTheKeptBrandPinsTheStreamsPaletteOnBothSides is the adoption seam: the
-// options put the kept colour on a live theme stream, and the OS keeps
-// deciding which side of the pair shows.
 func TestTheKeptBrandPinsTheStreamsPaletteOnBothSides(t *testing.T) {
 	path := file(t)
 	if err := brand.SaveTo(path, brand.Brand{ThemeColor: harbourRed}); err != nil {
@@ -225,7 +198,6 @@ func TestTheKeptBrandPinsTheStreamsPaletteOnBothSides(t *testing.T) {
 	}{
 		{"the desktop is light", system.Appearance{}, light},
 		{"the desktop is dark", system.Appearance{Dark: true}, dark},
-		// An accent the OS reports loses to a brand a person chose.
 		{"the desktop has an accent", system.Appearance{AccentColor: color.NRGBA{R: 0x00, G: 0x80, B: 0x00, A: 0xff}, AccentColorSet: true}, light},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -244,8 +216,6 @@ func TestTheKeptBrandPinsTheStreamsPaletteOnBothSides(t *testing.T) {
 	}
 }
 
-// TestWithNothingKeptTheStreamIsTheOneItAlwaysWas: splatting an empty option
-// set is the same call as making none.
 func TestWithNothingKeptTheStreamIsTheOneItAlwaysWas(t *testing.T) {
 	opts := brand.KeptFrom(filepath.Join(t.TempDir(), "absent.json")).Options()
 	if opts != nil {
@@ -259,9 +229,8 @@ func TestWithNothingKeptTheStreamIsTheOneItAlwaysWas(t *testing.T) {
 	if err != nil {
 		t.Fatalf("colours: %v", err)
 	}
-	// What an unbranded stream emits is the platform's business — macOS
-	// derives from the colour it paints an application that has chosen
-	// none — so the assertion is that nothing kept changes nothing.
+	// What an unbranded stream emits is the platform's business, so the
+	// assertion is that nothing kept changes nothing.
 	unbranded, err := system.FromSourceTheme(fixed{}, time.Hour).First()
 	if err != nil {
 		t.Fatalf("theme: %v", err)
@@ -275,8 +244,6 @@ func TestWithNothingKeptTheStreamIsTheOneItAlwaysWas(t *testing.T) {
 	}
 }
 
-// TestSavingNoColourIsRefused: a file the reader would take for an absent
-// one is a slower way of deleting it, so it is never written.
 func TestSavingNoColourIsRefused(t *testing.T) {
 	path := file(t)
 	if err := brand.SaveTo(path, brand.Brand{Source: "harbour.jpg"}); err == nil {
@@ -287,8 +254,6 @@ func TestSavingNoColourIsRefused(t *testing.T) {
 	}
 }
 
-// TestSaveFillsInWhenItWasKept: a caller that does not care about the clock
-// still writes an honest file.
 func TestSaveFillsInWhenItWasKept(t *testing.T) {
 	path := file(t)
 	before := time.Now().Add(-time.Second)
@@ -304,8 +269,6 @@ func TestSaveFillsInWhenItWasKept(t *testing.T) {
 	}
 }
 
-// TestKeepingAgainReplacesTheBrand: choosing a second colour is not
-// appending to a list.
 func TestKeepingAgainReplacesTheBrand(t *testing.T) {
 	path := file(t)
 	teal := color.NRGBA{R: 0x00, G: 0x7a, B: 0x7a, A: 0xff}
@@ -321,9 +284,6 @@ func TestKeepingAgainReplacesTheBrand(t *testing.T) {
 	}
 }
 
-// TestThePathIsOneSharedFileUnderTheConfigDir: the path is per user and not
-// per application, because the same brand is meant to be applied to
-// everything the person opens.
 func TestThePathIsOneSharedFileUnderTheConfigDir(t *testing.T) {
 	path, err := brand.Path()
 	if err != nil {
@@ -339,9 +299,6 @@ func TestThePathIsOneSharedFileUnderTheConfigDir(t *testing.T) {
 	}
 }
 
-// TestTheChosenStyleSurvivesTheRoundTrip: the second choice the file carries is
-// a name per appearance, and both come back as they went in, under one key
-// beside the theme colour.
 func TestTheChosenStyleSurvivesTheRoundTrip(t *testing.T) {
 	path := file(t)
 	pair := brand.StylePair{Light: "catppuccin-latte", Dark: "catppuccin-mocha"}
@@ -368,11 +325,6 @@ func TestTheChosenStyleSurvivesTheRoundTrip(t *testing.T) {
 	}
 }
 
-// TestOneKeptStyleReachesBothAppearances: a file may name one style with no
-// appearance attached to it, and it has to arrive somewhere. It arrives in
-// both members — the only honest answer a package that cannot measure a style
-// has — and the reader, which can measure one, keeps it for the appearance it
-// was fitted to and takes its own default for the other.
 func TestOneKeptStyleReachesBothAppearances(t *testing.T) {
 	path := file(t)
 	const one = `{"themeColour":"#e8112d","style":"dracula","source":"harbour.jpg"}`
@@ -392,10 +344,6 @@ func TestOneKeptStyleReachesBothAppearances(t *testing.T) {
 	}
 }
 
-// TestAPairMayNameOneAppearance: a file that says something about one
-// appearance and nothing about the other is not damaged. The member it names
-// stands and the other is empty, which is the value that means the reader's
-// own default applies.
 func TestAPairMayNameOneAppearance(t *testing.T) {
 	path := file(t)
 	const half = `{"themeColour":"#e8112d","style":{"dark":"dracula"}}`
@@ -411,10 +359,6 @@ func TestAPairMayNameOneAppearance(t *testing.T) {
 	}
 }
 
-// TestAFileWithNoStyleIsStillAKeptBrand: every theme.json written before the
-// field existed has no style in it, and reading one has to be uneventful —
-// the brand loads, the colour is intact, and the style comes back empty, which
-// is the value that means "the reader's own default applies".
 func TestAFileWithNoStyleIsStillAKeptBrand(t *testing.T) {
 	path := file(t)
 	const older = `{"themeColour":"#e8112d","source":"harbour.jpg"}`
@@ -433,8 +377,6 @@ func TestAFileWithNoStyleIsStillAKeptBrand(t *testing.T) {
 	}
 }
 
-// TestNoStyleIsNotWritten: an unchosen style leaves no key behind, so the file
-// says what was chosen and nothing else.
 func TestNoStyleIsNotWritten(t *testing.T) {
 	path := file(t)
 	if err := brand.SaveTo(path, brand.Brand{ThemeColor: harbourRed}); err != nil {
@@ -453,9 +395,6 @@ func TestNoStyleIsNotWritten(t *testing.T) {
 	}
 }
 
-// TestTheChosenMonoSurvivesTheRoundTrip: the third choice the file carries
-// is a typeface name, under one key beside the theme colour, and it comes back as
-// it went in.
 func TestTheChosenMonoSurvivesTheRoundTrip(t *testing.T) {
 	path := file(t)
 	if err := brand.SaveTo(path, brand.Brand{ThemeColor: harbourRed, Mono: "JetBrains Mono"}); err != nil {
@@ -480,10 +419,6 @@ func TestTheChosenMonoSurvivesTheRoundTrip(t *testing.T) {
 	}
 }
 
-// TestAFileWithNoMonoIsStillAKeptBrand: every theme.json written before the
-// field existed has no mono in it, and reading one has to be uneventful —
-// the brand loads, the colour is intact, and the face comes back empty, which
-// is the value that means Roboto Mono.
 func TestAFileWithNoMonoIsStillAKeptBrand(t *testing.T) {
 	path := file(t)
 	const older = `{"themeColour":"#e8112d","source":"harbour.jpg"}`
@@ -505,8 +440,6 @@ func TestAFileWithNoMonoIsStillAKeptBrand(t *testing.T) {
 	}
 }
 
-// TestAnEmptyMonoInTheFileIsRobotoMono: a present key with nothing in it
-// is the same as no key — the default face, and a rewrite omits it.
 func TestAnEmptyMonoInTheFileIsRobotoMono(t *testing.T) {
 	path := file(t)
 	if err := os.WriteFile(path, []byte(`{"themeColour":"#e8112d","mono":""}`), 0o644); err != nil {
@@ -521,7 +454,6 @@ func TestAnEmptyMonoInTheFileIsRobotoMono(t *testing.T) {
 	}
 }
 
-// TestAnEmptyMonoIsNotWritten: an unchosen face leaves no key behind.
 func TestAnEmptyMonoIsNotWritten(t *testing.T) {
 	path := file(t)
 	if err := brand.SaveTo(path, brand.Brand{ThemeColor: harbourRed, Mono: ""}); err != nil {
@@ -540,8 +472,6 @@ func TestAnEmptyMonoIsNotWritten(t *testing.T) {
 	}
 }
 
-// TestAJunkMonoIsStoredAndIgnored: a name this package does not ship
-// survives the file — it is what was written — and applies as Roboto Mono.
 func TestAJunkMonoIsStoredAndIgnored(t *testing.T) {
 	path := file(t)
 	const junk = `{"themeColour":"#e8112d","mono":"Comic Sans"}`
@@ -569,9 +499,6 @@ func TestAJunkMonoIsStoredAndIgnored(t *testing.T) {
 	}
 }
 
-// TestTheKeptMonoIsAppliedToTheStream is the adoption seam for the face:
-// Options includes WithTypography so the stream emits Code in that face
-// with the emoji fallback on top.
 func TestTheKeptMonoIsAppliedToTheStream(t *testing.T) {
 	path := file(t)
 	if err := brand.SaveTo(path, brand.Brand{ThemeColor: harbourRed, Mono: "JetBrains Mono"}); err != nil {
@@ -598,9 +525,6 @@ func TestTheKeptMonoIsAppliedToTheStream(t *testing.T) {
 	}
 }
 
-// TestTheFirstFrameIsDrawnInTheSameFaceAsTheStream: apps snapshot
-// Brand.Typography before the stream emits; that value and the emission
-// must be the same typography, or the first code block flashes Roboto Mono.
 func TestTheFirstFrameIsDrawnInTheSameFaceAsTheStream(t *testing.T) {
 	for _, name := range []string{"", "JetBrains Mono", "Roboto Mono", "Comic Sans"} {
 		t.Run(name, func(t *testing.T) {
@@ -633,7 +557,6 @@ func hasEmojiFace(faces []font.FontFace) bool {
 	return false
 }
 
-// TestAnAbsentFileHasNoMono: nothing kept is Roboto Mono, no options.
 func TestAnAbsentFileHasNoMono(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "absent.json")
 	got := brand.KeptFrom(path)
@@ -662,9 +585,6 @@ func streamTypography(t *testing.T, opts []system.Option) tokens.Typography {
 	return got
 }
 
-// TestTheStylesFolderSitsBesideTheFile: styles a person adds are shared the
-// way the brand is, in one folder under the same directory, so a style added
-// once is offered by everything that looks for one.
 func TestTheStylesFolderSitsBesideTheFile(t *testing.T) {
 	dir, err := brand.StylesDir()
 	if err != nil {
@@ -679,8 +599,6 @@ func TestTheStylesFolderSitsBesideTheFile(t *testing.T) {
 	}
 }
 
-// assertDefaults asserts that a brand carrying nothing leaves an
-// application exactly where it was.
 func assertDefaults(t *testing.T, b brand.Brand) {
 	t.Helper()
 	if b.Chosen() {
@@ -695,16 +613,12 @@ func assertDefaults(t *testing.T, b brand.Brand) {
 	}
 }
 
-// fixed is an appearance source that always reports the same thing, so a
-// test's emissions cannot depend on the desktop it runs on.
+// Stands in for the desktop, so a test's emissions cannot depend on the
+// desktop it runs on.
 type fixed struct{ a system.Appearance }
 
 func (f fixed) Read() (system.Appearance, error) { return f.a, nil }
 
-// TestABrandCanFollowTheSystem is the whole of the second thing this file can
-// say: a keep that pins no colour, with the choices that are not a colour
-// kept beside it, and a stream built from it that derives from the desktop
-// rather than from anything on disk.
 func TestABrandCanFollowTheSystem(t *testing.T) {
 	path := file(t)
 	pair := brand.StylePair{Light: "catppuccin-latte", Dark: "catppuccin-mocha"}
@@ -728,8 +642,6 @@ func TestABrandCanFollowTheSystem(t *testing.T) {
 		t.Errorf("the mono came back as %q, want the one that was kept", got.Mono)
 	}
 
-	// The seam that matters: the options carry the face and no colour, so
-	// the stream is the one an application with no brand at all builds.
 	opts := got.Options()
 	green := color.NRGBA{R: 0x00, G: 0x80, B: 0x00, A: 0xff}
 	desktop := system.Appearance{AccentColor: green, AccentColorSet: true}
@@ -745,8 +657,6 @@ func TestABrandCanFollowTheSystem(t *testing.T) {
 	}
 }
 
-// TestAFileWithAColourAndNoFlagStillPins: the flag is absent from every file
-// written before it existed, and such a file means what it always meant.
 func TestAFileWithAColourAndNoFlagStillPins(t *testing.T) {
 	path := file(t)
 	if err := os.WriteFile(path, []byte(`{"themeColour":"#e8112d","source":"harbour.jpg"}`), 0o644); err != nil {
@@ -769,9 +679,6 @@ func TestAFileWithAColourAndNoFlagStillPins(t *testing.T) {
 	}
 }
 
-// TestAFollowingBrandWritesNoColour: the file says which colour was kept, and
-// none was — so a reader written before the flag finds nothing to pin and
-// falls back to the platform's own colour, which is what the flag asks for.
 func TestAFollowingBrandWritesNoColour(t *testing.T) {
 	path := file(t)
 	if err := brand.SaveTo(path, brand.Brand{FollowSystem: true}); err != nil {
@@ -793,8 +700,6 @@ func TestAFollowingBrandWritesNoColour(t *testing.T) {
 	}
 }
 
-// schemeOf is the light-side colour set a stream built with these options
-// emits for one desktop state.
 func schemeOf(t *testing.T, a system.Appearance, opts ...system.Option) tokens.PlatformColors {
 	t.Helper()
 	got, err := system.FromSourceTheme(fixed{a}, time.Hour, opts...).First()
