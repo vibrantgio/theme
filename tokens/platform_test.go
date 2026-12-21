@@ -17,16 +17,13 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The catalogue lives in the organization's macOS reference; testdata holds
-// a copy so this module tests on its own, without a sibling checkout. The
-// two files are byte-identical, header included, and
-// TestTheCatalogueCopyIsTheReferenceCopy holds them so.
+// testdata holds a copy of the reference's catalogue so that this module tests
+// on its own, without a sibling checkout.
 const cataloguePath = "testdata/nscolors.tsv"
 
-// referencePath is the reference copy, which exists only where this module is
-// checked out beside the plan root; referenceDigest is that copy's SHA-256,
-// which is what the test has to go on when it is not. Both change together:
-// after editing either copy, re-record with
+// referencePath exists only where this module is checked out beside the plan
+// root; referenceDigest is what the test has when it is not. After editing
+// either copy, re-record with
 //
 //	shasum -a 256 ../../organisation/reference/macos/nscolors.tsv
 const (
@@ -34,42 +31,24 @@ const (
 	referenceDigest = "5f29c65bdde813f05310fbd6b3415a5f8af0a8a6052c35fc2c7debf932aff296"
 )
 
-// appKitRowsWithoutField are the AppKit rows the token set has no field
-// for. AppKit answers findHighlightColor with a saturated yellow the
-// platform's own applications do not paint, so the highlight's fill is a
-// field of its own, HighlightFill, pinned against the measured rows.
+// AppKit answers findHighlightColor with a saturated yellow the platform's own
+// applications do not paint.
 var appKitRowsWithoutField = map[string]bool{"findHighlightColor": true}
 
-// catalogueEntry is one row: the two appearances AppKit reported. A row of
-// the measured-materials section carries its provenance as well, which the
-// AppKit rows have no column for, and a shadow's row carries the geometry
-// its coverage was fitted at beside each appearance's value.
 type catalogueEntry struct {
 	light, dark         color.NRGBA
 	lightGeom, darkGeom shadowGeometry
 	provenance          string
 }
 
-// shadowGeometry is the reach and the offset a row records beside a fitted
-// coverage, in dp. spelt reports whether the row spelt them at all: a fill is
-// a colour and nothing more.
+// Reach and offset are in dp. spelt is false for a fill's row.
 type shadowGeometry struct {
 	reach, offset float64
 	spelt         bool
 }
 
-// measuredSection marks where the catalogue's AppKit rows stop and the
-// measured materials begin.
 const measuredSection = "# measured materials"
 
-// readCatalogue parses the tab-separated catalogue into its two sections.
-// The first is what AppKit answered: a leading "#" header naming the OS it
-// was read on, then "<appKitName>\t<light>\t<dark>", each value "#rrggbb"
-// with an optional alpha: " aN/255" in the AppKit rows, which carry the
-// byte AppKit reported, and " a0.NNN" in the measured rows, which carry a
-// fitted coverage. The [measuredSection] comment opens the
-// second, whose rows carry a fourth column naming the capture the value was
-// read from or the reason it is published rather than measured.
 func readCatalogue(t *testing.T) (appKit, measured map[string]catalogueEntry) {
 	t.Helper()
 	f, err := os.Open(cataloguePath)
@@ -140,18 +119,10 @@ func readCatalogue(t *testing.T) (appKit, measured map[string]catalogueEntry) {
 	return appKit, measured
 }
 
-// measuredName is the naming rule for the measured materials, which have no
-// AppKit name to invert: the field's own name with its first letter
-// lowered, so SidebarMaterial is sidebarMaterial.
 func measuredName(field string) string {
 	return strings.ToLower(field[:1]) + field[1:]
 }
 
-// notAskedOfAppKit reports whether a field carries the `appkit:"-"` tag —
-// the rule that says the live reader does not ask AppKit for this field, and
-// the catalogue pins it from its measured materials instead. The platform
-// gives the colour no NSColor name, or the name's answer is not the pixel
-// that the platform draws.
 func notAskedOfAppKit(f reflect.StructField) bool {
 	return f.Tag.Get("appkit") == "-"
 }
@@ -170,10 +141,9 @@ func parseCatalogueColor(s string) (color.NRGBA, error) {
 		if !strings.HasPrefix(fields[1], "a") {
 			return color.NRGBA{}, fmt.Errorf("want an alpha of the form aN/255 or a0.NN, got %q", fields[1])
 		}
-		// Two forms, and the difference is what the row is. An AppKit row
-		// carries the byte AppKit reported, "a216/255", and nothing rounds.
-		// A measured row carries a fitted coverage, "a0.572", which is a
-		// fraction because a fit is not a byte anyone read off the platform.
+		// An AppKit row carries the byte AppKit reported. A measured
+		// row carries a fitted coverage as a fraction, because a fit
+		// is not a byte read off the platform.
 		if num, den, ok := strings.Cut(fields[1][1:], "/"); ok {
 			n, err := strconv.ParseUint(num, 10, 8)
 			if err != nil {
@@ -194,9 +164,8 @@ func parseCatalogueColor(s string) (color.NRGBA, error) {
 	return c, nil
 }
 
-// parseCatalogueGeometry reads the reach and the offset a shadow row spells
-// after its coverage: "#000000 a0.035 reach 23 offset 9", both in dp. A row
-// that spells neither is a fill and answers a zero value.
+// Reach and offset are in dp. A row that spells neither answers the zero
+// value.
 func parseCatalogueGeometry(s string) (shadowGeometry, error) {
 	fields := strings.Fields(s)
 	var g shadowGeometry
@@ -220,10 +189,6 @@ func parseCatalogueGeometry(s string) (shadowGeometry, error) {
 	return g, nil
 }
 
-// appKitName is the inverse of the field-naming rule: AppKit's trailing
-// "Color" is dropped and nothing else changes, so WindowBackground is
-// windowBackgroundColor, and the system colours, which carry no such
-// suffix, are systemRed and its fellows.
 func appKitName(field string) string {
 	name := strings.ToLower(field[:1]) + field[1:]
 	if strings.HasPrefix(field, "System") {
@@ -232,10 +197,6 @@ func appKitName(field string) string {
 	return name + "Color"
 }
 
-// TestPlatformColorsMatchCatalogue pins both recorded sets against the
-// catalogue read off AppKit, field by field and row by row: every field
-// carries its name's recorded value, and every recorded row has a field
-// except the rows in appKitRowsWithoutField.
 func TestPlatformColorsMatchCatalogue(t *testing.T) {
 	rows, _ := readCatalogue(t)
 	light := reflect.ValueOf(tokens.PlatformLight)
@@ -271,7 +232,6 @@ func TestPlatformColorsMatchCatalogue(t *testing.T) {
 	}
 }
 
-// accentRows are the rows WithAccent rebuilds; every other field stands.
 var accentRows = []string{
 	"ControlAccent",
 	"SelectedContentBackground",
@@ -285,9 +245,6 @@ var accentRows = []string{
 	"TextInsertionPoint",
 }
 
-// TestWithAccentKeepsThePlatformBlue pins that the recorded sets already
-// carry the platform's own accent: asking for it changes nothing, so a
-// machine on the default accent gets the catalogue exactly.
 func TestWithAccentKeepsThePlatformBlue(t *testing.T) {
 	blue := tokens.PlatformLight.ControlAccent
 	if got := tokens.PlatformLight.WithAccent(blue); got != tokens.PlatformLight {
@@ -298,10 +255,6 @@ func TestWithAccentKeepsThePlatformBlue(t *testing.T) {
 	}
 }
 
-// TestWithAccentMovesOnlyTheAccentRows pins the rule's reach: the rows
-// the platform derives from the accent take the new colour's hue, and every
-// other field — the inactive window's grey selection, the link, the system
-// colours, the planes — is untouched.
 func TestWithAccentMovesOnlyTheAccentRows(t *testing.T) {
 	follows := make(map[string]bool, len(accentRows))
 	for _, name := range accentRows {
@@ -318,9 +271,9 @@ func TestWithAccentMovesOnlyTheAccentRows(t *testing.T) {
 		for i := 0; i < typ.NumField(); i++ {
 			field := typ.Field(i).Name
 			if !follows[field] {
-				// Compared as whatever the field is: a shadow carries a
-				// measured geometry beside its coverage, and the accent
-				// moves neither.
+				// Compared as whatever the field is: a shadow
+				// carries a measured geometry beside its
+				// coverage, and the accent moves neither.
 				if g, w := got.Field(i).Interface(), want.Field(i).Interface(); g != w {
 					t.Errorf("%s %s = %v, want the recorded %v: it does not follow the accent", set.name, field, g, w)
 				}
@@ -341,9 +294,6 @@ func TestWithAccentMovesOnlyTheAccentRows(t *testing.T) {
 	}
 }
 
-// TestWithAccentDrainsAGreyAccent pins that a grey accent — the platform's
-// graphite — leaves the following rows grey rather than blue: the rule
-// carries the accent's saturation, not only its hue.
 func TestWithAccentDrainsAGreyAccent(t *testing.T) {
 	graphite := tokens.PlatformLight.SystemGray
 	got := tokens.PlatformLight.WithAccent(graphite)
@@ -375,11 +325,6 @@ func min3(a, b, c uint8) uint8 {
 	return a
 }
 
-// TestMeasuredMaterialsMatchTheCatalogue pins every fill the live reader
-// does not ask AppKit for against the catalogue's
-// measured-materials section in both schemes, and holds the two sections
-// disjoint: a field tagged `appkit:"-"` has a measured row and no AppKit
-// one, and every measured row has a field.
 func TestMeasuredMaterialsMatchTheCatalogue(t *testing.T) {
 	appKit, measured := readCatalogue(t)
 	light := reflect.ValueOf(tokens.PlatformLight)
@@ -418,10 +363,6 @@ func TestMeasuredMaterialsMatchTheCatalogue(t *testing.T) {
 	}
 }
 
-// checkMeasuredRow compares one field of one appearance against its
-// catalogue row. A shadow answers a coverage and the geometry it was fitted
-// at, and the row spells both; every other field is a colour and its row
-// spells one.
 func checkMeasuredRow(t *testing.T, field, name, appearance string, got any, want color.NRGBA, geom shadowGeometry) {
 	t.Helper()
 	switch v := got.(type) {
@@ -471,10 +412,6 @@ func checkMeasuredRow(t *testing.T, field, name, appearance string, got any, wan
 	}
 }
 
-// TestCardFillIsTheMeasuredGroupedBox pins the card's fill to the pixels of
-// the System Settings captures rather than to another token: the
-// platform's box is a fill of its own in both schemes, one step off the
-// plane it sits on, so it is neither the content's fill nor the chrome's.
 func TestCardFillIsTheMeasuredGroupedBox(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -490,21 +427,14 @@ func TestCardFillIsTheMeasuredGroupedBox(t *testing.T) {
 		if c.in.CardFill == c.in.ControlBackground {
 			t.Errorf("%s CardFill = %v, the content's fill; the box was measured apart from it", c.name, c.in.CardFill)
 		}
-		// The light box and the light chrome material are the same
-		// value on this platform: the grouped box reads #f7f7f7 over
-		// System Settings' white plane, and Finder's sidebar reads
-		// #f7f7f7 too. They were measured apart, off different windows,
-		// and landed together; the dark pair does not.
+		// Light, the box and the chrome material are one value,
+		// measured off different windows; only the dark pair differs.
 		if c.name == "dark" && c.in.CardFill == c.in.SidebarMaterial {
 			t.Errorf("%s CardFill = %v, the chrome material; the box was measured apart from it", c.name, c.in.CardFill)
 		}
 	}
 }
 
-// TestStatusFooterSeamIsTheStatusBarsMeasuredSeam pins the seam at the top
-// of a footer of status text to the pixels of Finder's status bar, read in
-// "What the status bar measures" in the reference. Light it is a value apart
-// from the column seam; dark the two are the same byte.
 func TestStatusFooterSeamIsTheStatusBarsMeasuredSeam(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -523,13 +453,6 @@ func TestStatusFooterSeamIsTheStatusBarsMeasuredSeam(t *testing.T) {
 	}
 }
 
-// TestPushButtonFillIsTheMeasuredPushButton pins the push button's fill to
-// the pixels of the untinted Save panel captures rather than to
-// controlColor, which
-// reports a different colour in both appearances: the platform draws the
-// ordinary push button at a fill of its own, and a consumer that wore
-// controlColor would paint white on the light sheet where the platform
-// paints #ececec.
 func TestPushButtonFillIsTheMeasuredPushButton(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -551,10 +474,6 @@ func TestPushButtonFillIsTheMeasuredPushButton(t *testing.T) {
 	}
 }
 
-// TestDisabledControlFillIsTheMeasuredSwitchedOffBox pins the switched-off
-// box's fill to the pixels of the untinted Save panel captures: the two
-// "Options:" boxes read #f2f2f2 light and #292929 dark on every pixel of
-// their 16 px box, with no edge.
 func TestDisabledControlFillIsTheMeasuredSwitchedOffBox(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -570,10 +489,6 @@ func TestDisabledControlFillIsTheMeasuredSwitchedOffBox(t *testing.T) {
 	}
 }
 
-// TestFieldEdgeIsTheUntintedSearchFieldEdge pins the field's hairline to
-// the pixels of the search field on content, read with wallpaper tinting
-// off. The dark sheet there reads #1e1e1e and the edge reads #282828. A
-// reading taken with tinting on is not a platform value.
 func TestFieldEdgeIsTheUntintedSearchFieldEdge(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -593,9 +508,6 @@ func TestFieldEdgeIsTheUntintedSearchFieldEdge(t *testing.T) {
 	}
 }
 
-// TestAccentFillIsTheMeasuredCheckedFill pins the fill of the checked box
-// and the selected radio button to the pixels of the stored captures, one
-// value per appearance, rather than to controlAccentColor's #007aff.
 func TestAccentFillIsTheMeasuredCheckedFill(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -614,13 +526,6 @@ func TestAccentFillIsTheMeasuredCheckedFill(t *testing.T) {
 	}
 }
 
-// TestDefaultButtonFillIsTheMeasuredDefaultButton pins the default push
-// button's fill to the pixels of the Save panel captures rather than to
-// controlAccentColor, which reports #007aff in both appearances: the
-// platform draws the sheet's default action at a fill of its own, the same
-// kind of lift off the accent that SidebarSelection carries. Both
-// appearances read the one value, and the label over it is the white
-// AlternateSelectedControlText already answers for.
 func TestDefaultButtonFillIsTheMeasuredDefaultButton(t *testing.T) {
 	want := color.NRGBA{R: 0x15, G: 0x7e, B: 0xfb, A: 0xff}
 	for _, c := range []struct {
@@ -645,10 +550,6 @@ func TestDefaultButtonFillIsTheMeasuredDefaultButton(t *testing.T) {
 	}
 }
 
-// TestTheStateOverlaysAreBlackOnLightAndWhiteOnDark pins the shape of the
-// two overlays rather than their coverage, which the catalogue holds: each
-// is the scheme's extreme at an alpha below 1, so it composites over
-// whatever fill a control carries, and the press is the heavier of the two.
 func TestTheStateOverlaysAreBlackOnLightAndWhiteOnDark(t *testing.T) {
 	for _, set := range []struct {
 		name  string
@@ -672,17 +573,8 @@ func TestTheStateOverlaysAreBlackOnLightAndWhiteOnDark(t *testing.T) {
 	}
 }
 
-// TestAlphaNamesFlattenToTheCapturedBytes: an alpha name in this set is
-// painted by flattening it over the surface it stands on in encoded sRGB,
-// which is where the platform composites. These are the composites the Save
-// dialog captures in the organization's macOS reference actually show, at
-// the glyph cores of the sheet's own wording and of the Cancel button's
-// title.
-//
-// Every row lands on the captured byte exactly. It did not while the
-// catalogue recorded alpha to two decimals — Label carried round(0.85×255)
-// = 217 where the platform's own coverage byte is 216, and the label rows
-// landed one 255th light. The catalogue now carries the byte.
+// The expected bytes are the glyph cores of the Save dialog captures: the
+// sheet's own text and the Cancel button's title.
 func TestAlphaNamesFlattenToTheCapturedBytes(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
@@ -712,12 +604,7 @@ func TestAlphaNamesFlattenToTheCapturedBytes(t *testing.T) {
 	}
 }
 
-// TestDisabledCoverageLandsOnTheCapturedSwitchedOffFill pins the disabled
-// coverage against the pixels rather than against itself. MEASURED,
-// save-panel-untinted-{light,dark}.png: the "Options:" checkbox is switched
-// off in both schemes and its box reads #f2f2f2 light and #292929 dark, on
-// sheets of #ffffff and #1e1e1e. The push button on the same sheet reads
-// #ececec and #2f2f2f. Both schemes land to the byte.
+// MEASURED, save-panel-untinted-{light,dark}.png.
 func TestDisabledCoverageLandsOnTheCapturedSwitchedOffFill(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -743,19 +630,12 @@ func TestDisabledCoverageLandsOnTheCapturedSwitchedOffFill(t *testing.T) {
 	}
 }
 
-// The disabled coverage is a fade and not an erasure: a control switched off
-// still draws, and it still moves off the fill it had.
 func TestDisabledCoverageIsAFade(t *testing.T) {
 	if tokens.DisabledCoverage == 0 || tokens.DisabledCoverage == 0xff {
 		t.Errorf("DisabledCoverage = %d; a switched-off control neither disappears nor draws at full strength", tokens.DisabledCoverage)
 	}
 }
 
-// TestToolbarControlFillStandsOffTheChrome pins the toolbar control's fill to
-// the pixels it was read at and holds the one property the reading was taken
-// for: on the chrome material this set paints, the control is lighter than
-// the band it stands on in both appearances, so it reads as a figure on the
-// band rather than as part of it.
 func TestToolbarControlFillStandsOffTheChrome(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -785,11 +665,6 @@ func TestToolbarControlFillStandsOffTheChrome(t *testing.T) {
 	}
 }
 
-// TestToolbarSearchFillIsMeasuredApart pins the toolbar search recess to the
-// pixels it was read at and holds it apart from the two fills it would
-// otherwise be taken for: the sidebar recess, which the platform draws at a
-// different value in the dark appearance, and the bordered toolbar control,
-// which it draws at a different value in both.
 func TestToolbarSearchFillIsMeasuredApart(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -825,19 +700,15 @@ func TestToolbarSearchFillIsMeasuredApart(t *testing.T) {
 	}
 }
 
-// TestToolbarControlShadowIsTheMeasuredDarkening pins the toolbar control's
-// drop shadow to the bytes it was read at: the peak is a coverage of black in
-// both appearances, and laid over the band each capture holds it reproduces
-// the darkening that capture shows.
 func TestToolbarControlShadowIsTheMeasuredDarkening(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		in   tokens.PlatformColors
 		want color.NRGBA
-		// band is the capture's own toolbar band and darkened what the peak
-		// lands on it. Dark, that is the byte the capture reads under the
-		// control exactly; light, the capture reads 244 there against this
-		// 246, the two 255ths the fitted ramp misses the darkest row by.
+		// Dark, darkened is the byte the capture reads under the
+		// control. Light, the capture reads 244 there against this
+		// 246: the two 255ths the fitted ramp misses the darkest row
+		// by.
 		band, darkened color.NRGBA
 	}{
 		{
@@ -883,12 +754,8 @@ func TestToolbarControlShadowIsTheMeasuredDarkening(t *testing.T) {
 	}
 }
 
-// TestTheCatalogueCopyIsTheReferenceCopy keeps the two copies of the platform
-// colour catalogue one document. Where the plan root is a sibling the two
-// files are compared byte for byte; where it is not — a clone of this module
-// alone — the recorded digest is all there is to compare against, and a drift
-// in the reference copy then shows up as a stale digest rather than as a
-// difference this test can print.
+// Where the plan root is not a sibling, the recorded digest is all the test
+// has, so a drift in the reference copy shows as a stale digest.
 func TestTheCatalogueCopyIsTheReferenceCopy(t *testing.T) {
 	copyBytes, err := os.ReadFile(cataloguePath)
 	if err != nil {
@@ -910,9 +777,6 @@ func TestTheCatalogueCopyIsTheReferenceCopy(t *testing.T) {
 	}
 }
 
-// TestHighlightFillIsNotAppKitsAnswer holds the highlight's fill apart from
-// the AppKit row: the catalogue records findHighlightColor, the token set
-// does not carry it, and the field carries the fill read off Mail.
 func TestHighlightFillIsNotAppKitsAnswer(t *testing.T) {
 	rows, _ := readCatalogue(t)
 	row, ok := rows["findHighlightColor"]
@@ -924,11 +788,6 @@ func TestHighlightFillIsNotAppKitsAnswer(t *testing.T) {
 	}
 }
 
-// TestSliderColoursLandTheOffscreenReadings pins the slider's colours to the
-// bytes the offscreen program reads over the window's own fill: the track's
-// rest in QuaternaryLabel, the tick marks in TertiaryLabel, the disabled
-// filled part at its coverage, and the light knob hiding the tick mark it
-// covers.
 func TestSliderColoursLandTheOffscreenReadings(t *testing.T) {
 	grey := func(v uint8) color.NRGBA { return color.NRGBA{R: v, G: v, B: v, A: 0xff} }
 	for _, c := range []struct {

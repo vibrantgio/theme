@@ -15,6 +15,8 @@ type RadiusScale struct {
 }
 
 // Radius is the default scale instance.
+// Treat it as read-only: a change to a package-level value changes it for
+// every consumer in the process. Copy and edit a value instead.
 var Radius = RadiusScale{
 	None: 0,
 	Sm:   2,

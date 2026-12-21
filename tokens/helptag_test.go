@@ -8,8 +8,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// helpTagRow is what the reference's MEASURED help tag rows record for one
-// scheme, every value an alpha out of 255.
+// Each value is an alpha out of 255, as the reference's MEASURED help tag rows
+// record it.
 type helpTagRow struct {
 	name      string
 	set       tokens.PlatformColors
@@ -41,10 +41,6 @@ var helpTagRows = []helpTagRow{
 	},
 }
 
-// TestHelpTagEdgeAndShadowAreTheMeasuredRows pins the help tag's edge, its
-// corner pixel, its rim and its shadow curve to the reference's MEASURED
-// rows in both schemes. The edge and the shadow are black coverages and the
-// rim a white one.
 func TestHelpTagEdgeAndShadowAreTheMeasuredRows(t *testing.T) {
 	black := func(a uint8) color.NRGBA { return color.NRGBA{A: a} }
 	white := func(a uint8) color.NRGBA {
@@ -84,8 +80,6 @@ func TestHelpTagEdgeAndShadowAreTheMeasuredRows(t *testing.T) {
 			t.Errorf("%s: HelpTagShadow.Reach() = %d, the reference reads %d pixels", r.name, s.Reach(), len(r.shadow))
 		}
 
-		// The corner follows the product rule: the measured diagonal is
-		// within 1 of 255 of Alpha[d]·Alpha[d] / (2·Alpha[0]).
 		for i, a := range r.diagonal {
 			d := i + 2
 			if got := s.CornerAlpha(d, d); math.Abs(got-float64(a)) > 1 {
@@ -95,14 +89,11 @@ func TestHelpTagEdgeAndShadowAreTheMeasuredRows(t *testing.T) {
 	}
 }
 
-// TestHelpTagEdgeIsTheCaptureWithTheShadowOut holds the arithmetic of the
-// reference rows: the edge laid over the shadow under it lands the pixel the
-// capture shows, within 1 of 255, on the top and the sides. The shadow under
-// the top edge is index 3 of the curve and under a side edge index 1, as the
-// edge is one pixel outside the tag and the shadow's rectangle is the tag
-// moved 2 px down. The bottom edge is inside that rectangle, where the curve
-// does not reach, so its shadow comes from the reference's fit and not from
-// this field.
+// The shadow under the top edge is index 3 of the curve and under a side edge
+// index 1: the edge is one pixel outside the tag, and the shadow's rectangle
+// is the tag moved 2 px down. The bottom edge's shadow comes from the
+// reference's fit and not from this field, because the curve does not reach
+// inside that rectangle.
 func TestHelpTagEdgeIsTheCaptureWithTheShadowOut(t *testing.T) {
 	for _, r := range helpTagRows {
 		e := float64(r.set.HelpTagEdge.Side.A)

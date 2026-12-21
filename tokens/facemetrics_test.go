@@ -7,10 +7,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The shipped face's own numbers, read from its tables: Roboto's OS/2
-// sCapHeight is 1456 units of a 2048 unit em, and the Medium weight's 'I'
-// outline is 252 units wide. Every role in this system is set in that face, so
-// these two ratios are what FaceMetrics answers with everywhere.
+// Roboto's OS/2 sCapHeight is 1456 units of a 2048 unit em, and the Medium
+// weight's 'I' outline is 252 units wide.
 const (
 	robotoCapEm       = 1456.0 / 2048.0
 	robotoMediumStem  = 252.0 / 2048.0
@@ -50,8 +48,6 @@ func TestFaceMetricsReadsTheShippedFace(t *testing.T) {
 	}
 }
 
-// A role naming a family nobody handed over still answers, at the shipped
-// face's ratios — the documented guess, pinned so it cannot become a zero.
 func TestFaceMetricsFallsBackForAnUnknownFamily(t *testing.T) {
 	m := tokens.TextStyle{Typeface: "Nothing Here", Weight: tokens.WeightMedium, Size: 20}.FaceMetrics()
 	if m.CapHeight <= 0 || m.Stem <= 0 {
@@ -62,8 +58,6 @@ func TestFaceMetricsFallsBackForAnUnknownFamily(t *testing.T) {
 	}
 }
 
-// The cap band scales with the role, which is the whole point of asking the
-// face rather than pinning a number: a larger role gets a taller band.
 func TestFaceMetricsScalesWithTheRole(t *testing.T) {
 	small := tokens.DefaultTypography.Caption1.FaceMetrics()
 	large := tokens.DefaultTypography.LargeTitle.FaceMetrics()

@@ -477,6 +477,9 @@ func jetbrainsEmojiTypography() Typography {
 // No color-emoji face either: Noto Color Emoji is 9.9 MB and no golden
 // contains emoji. The live stream applies it through [EmojiTypography];
 // goldens stay on this value.
+//
+// Treat it as read-only: a change to a package-level value changes it for
+// every consumer in the process. Copy and edit a value instead.
 var DefaultTypography = Typography{
 	SectionHeading:      TextStyle{Typeface: "Roboto", Weight: WeightSemibold, Size: 13, LineHeight: 16},
 	SmallSectionHeading: TextStyle{Typeface: "Roboto", Weight: WeightSemibold, Size: 11, LineHeight: 13},

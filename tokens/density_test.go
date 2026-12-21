@@ -2,13 +2,6 @@ package tokens
 
 import "testing"
 
-// TestDensityPicksMatchThePlatformScale pins the two control heights to the
-// platform's scale as the reference reads it, with the provenance recorded
-// in density.go and in organisation/reference/macos/controls.md: Comfortable
-// is the regular control measured off the stored Save panel at 24 dp, and
-// Compact is the small control measured off Finder's View Options window and
-// search criteria rows at 20 dp. Each is also the pointer target a control
-// of that density offers.
 func TestDensityPicksMatchThePlatformScale(t *testing.T) {
 	const (
 		measuredRegular float32 = 24 // MEASURED: save-dialog-{light,dark}.png, push button and pop-up button
@@ -28,9 +21,6 @@ func TestDensityPicksMatchThePlatformScale(t *testing.T) {
 	}
 }
 
-// TestFieldHeightsAreTheirMeasuredRows pins each field's Comfortable height
-// to its row in organisation/reference/macos/controls.md. A field's height is
-// measured per control and per variant, so each one is its own reading.
 func TestFieldHeightsAreTheirMeasuredRows(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -48,10 +38,6 @@ func TestFieldHeightsAreTheirMeasuredRows(t *testing.T) {
 	}
 }
 
-// TestCompactValuesAreTheirMeasuredRows pins each Compact value to its
-// MEASURED row in organisation/reference/macos/controls.md, under "What the
-// density scale takes". Each one is its own reading of a small control, and
-// none is computed from a Comfortable value.
 func TestCompactValuesAreTheirMeasuredRows(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -80,16 +66,6 @@ func TestCompactValuesAreTheirMeasuredRows(t *testing.T) {
 	}
 }
 
-// TestToolbarControlIsItsOwnMeasurement pins the toolbar control's height to
-// the platform's own reading of it. Every bordered control in the Finder
-// toolbar captures measures 36 px — the frontmost untinted dark window's five
-// controls between their rim rows, the inactive light window's fill, and the
-// view pop-up in both frontmost captures — where the same window's dialog
-// pop-up measures 24. The two are different controls in different places, so
-// the toolbar's is a number of its own and neither reading corrects the other.
-//
-// Compact carries the same 36: no capture holds a toolbar drawn at the
-// platform's small size, which is the one gap this number has.
 func TestToolbarControlIsItsOwnMeasurement(t *testing.T) {
 	const measuredToolbar float32 = 36 // MEASURED: the Finder toolbar captures, every bordered control
 	if ComfortableToolbarControlHeight != measuredToolbar {
@@ -116,15 +92,8 @@ func TestToolbarControlIsItsOwnMeasurement(t *testing.T) {
 	}
 }
 
-// TestStackedRowsAreTheirOwnTarget makes density.go's pointer-target section
-// checkable instead of merely readable. The claim it pins: a stacked row —
-// a list row, a table row, a header cell, a sidebar item — is its own target
-// at RowHeight, the platform's measured list row, and never the control
-// height, because adjacent rows would otherwise steal each other's pixels.
-//
-// The assertions fail in either direction on purpose: if a row height moves,
-// density.go's recorded consequence is stale and has to be rewritten rather
-// than quietly outgrown.
+// The assertions fail in either direction on purpose: a row is its own target,
+// because adjacent rows would otherwise take each other's pixels.
 func TestStackedRowsAreTheirOwnTarget(t *testing.T) {
 	if Comfortable.RowHeight != ComfortableRowHeight {
 		t.Errorf("Comfortable.RowHeight = %v, want %v (Finder's list view, measured)",
@@ -139,11 +108,6 @@ func TestStackedRowsAreTheirOwnTarget(t *testing.T) {
 	}
 }
 
-// TestDensitySettingsMatchTable pins the two settings to the provenance table
-// in density.go: the heights are exactly the consts, no Compact height
-// exceeds its Comfortable height, and PaddingX and ChipPaddingX are the pairs the
-// table states.
-// The sidebar search field is the same at both, as the platform draws it.
 func TestDensitySettingsMatchTable(t *testing.T) {
 	if Comfortable.ControlHeight != ComfortableControlHeight {
 		t.Errorf("Comfortable.ControlHeight = %v, want %v", Comfortable.ControlHeight, ComfortableControlHeight)
@@ -171,13 +135,6 @@ func TestDensitySettingsMatchTable(t *testing.T) {
 	}
 }
 
-// TestChipHeightRelation pins the chip height to the relation and not to two
-// picked numbers: it is exactly ChipDrop under whatever control height the
-// setting carries, which lands Comfortable on 20 and Compact on 16. Changing
-// a control height moves the chip with it, and this test is what says so.
-//
-// The drawn chip is the shortest thing the system draws, and what it draws is
-// what a pointer lands on: the chip's target is the chip.
 func TestChipHeightRelation(t *testing.T) {
 	for name, d := range map[string]Density{
 		"Comfortable": Comfortable,
@@ -197,10 +154,6 @@ func TestChipHeightRelation(t *testing.T) {
 	}
 }
 
-// TestControlHeightsAreMeasured pins each density's control and field
-// heights to the heights the provenance table in density.go states. A control
-// draws max(floor, line), and no padding adds to the line, so these floors are
-// the heights the platform's controls draw at.
 func TestControlHeightsAreMeasured(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -222,9 +175,6 @@ func TestControlHeightsAreMeasured(t *testing.T) {
 	}
 }
 
-// TestSymbolSizeIsItsOwnValue pins the size of a symbol in a control: 20 dp
-// at Comfortable and 19 dp at Compact, a value of its own that no padding
-// derives.
 func TestSymbolSizeIsItsOwnValue(t *testing.T) {
 	if Comfortable.SymbolSize != 20 {
 		t.Errorf("Comfortable.SymbolSize = %v dp, want 20", Comfortable.SymbolSize)

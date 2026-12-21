@@ -19,6 +19,8 @@ type SpacingScale struct {
 }
 
 // Spacing is the default scale instance.
+// Treat it as read-only: a change to a package-level value changes it for
+// every consumer in the process. Copy and edit a value instead.
 var Spacing = SpacingScale{
 	S0:  0,
 	S1:  4,
