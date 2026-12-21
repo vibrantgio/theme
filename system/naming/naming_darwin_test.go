@@ -4,11 +4,9 @@ package naming
 
 import "testing"
 
-// The Go order is the platform's order, measured rather than assumed: every
-// pair of the fixture is compared both ways. It is a reading of the platform's
-// own comparison, so it is taken only in a build that can ask it. The one
-// measured divergence is the sharp s against a name spelled with "ss", which
-// the package doc names and no fixture row carries.
+// The test reads the platform's own comparison, so it runs only in a build that
+// can ask it. The one measured divergence, the sharp s against a name spelled
+// with "ss", is in no fixture row.
 func TestPlatformAndGoAgree(t *testing.T) {
 	sign := func(n int) int {
 		switch {

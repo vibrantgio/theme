@@ -7,11 +7,8 @@ import (
 	"testing"
 )
 
-// fixture is the set both implementations are measured over: mixed case,
-// digit runs with and without leading zeros, and names outside ASCII —
-// accents, the two Japanese scripts. It is the same list on every platform,
-// and on macOS the platform's own order is compared against the Go one over
-// every pair of it (naming_darwin_test.go).
+// On macOS the platform's order is compared with the Go order over every pair of
+// this list.
 var fixture = []string{
 	"note 10", "note 2", "Note 1", "note 1", "note 02", "note 002",
 	"NOTE", "Note", "note",
@@ -24,9 +21,7 @@ var fixture = []string{
 	"", " x", "_x", "x", "Zebra", "9", "10", "1a",
 }
 
-// wantOrder is the fixture sorted, measured off macOS. It is the order every
-// platform answers with, so a name-ordered list draws the same rows wherever
-// the application runs.
+// Measured off macOS.
 var wantOrder = []string{
 	"",
 	" x",
@@ -72,8 +67,6 @@ var wantOrder = []string{
 }
 
 func TestFixtureSortsAsMeasured(t *testing.T) {
-	// Both comparators are pinned to the one order, so the rows a list
-	// draws do not depend on which platform answered.
 	for _, c := range []struct {
 		name    string
 		compare func(a, b string) int
@@ -130,9 +123,6 @@ func TestLeadingZerosBreakTheTieAfterTheNumber(t *testing.T) {
 	}
 }
 
-// A caller with a tie rule of its own needs Compare to answer zero for the
-// names it means to tie on and nothing else, since a stable sort is what
-// carries the rule.
 func TestCompareIsZeroOnlyForEqualNames(t *testing.T) {
 	for i, a := range fixture {
 		for j, b := range fixture {

@@ -9,12 +9,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// platformFor is what the bridge is expected to emit for an appearance
-// where the platform publishes an accent colour but no colour set of its
-// own — Windows and Linux: the recorded set for its side, with the
-// accent-following rows taken from the colour PlatformColor resolves. macOS
-// reads the set off AppKit instead and rebuilds only the three measured
-// accent fills, so the tests that use this skip there.
+// macOS reads the set off AppKit instead, so the tests that use this skip there.
 func platformFor(a system.Appearance) tokens.PlatformColors {
 	p := tokens.PlatformLight
 	if a.Dark {
@@ -49,9 +44,6 @@ func firstPlatform(t *testing.T, a system.Appearance, opts ...system.Option) tok
 	return sets[0]
 }
 
-// TestThemeCarriesThePlatformSetForTheAppearance pins that the bridge emits
-// the platform's own colour set beside the palette: the recorded side for
-// the appearance, and the accent rows following the reported accent.
 func TestThemeCarriesThePlatformSetForTheAppearance(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		t.Skip("macOS reads the whole set off AppKit; see TestThePlatformSetOnMacOSIsTheLiveSet")
@@ -75,11 +67,8 @@ func TestThemeCarriesThePlatformSetForTheAppearance(t *testing.T) {
 	}
 }
 
-// TestThePlatformSetOnMacOSIsTheLiveSet pins the macOS half: the set comes
-// from AppKit, and the five measured accent rows follow AppKit's live
-// accent. So the appearance chooses a side and nothing else about the
-// Appearance reaches it — a stubbed accent is the same setting read a
-// second way and does not move the platform's own answer.
+// A stubbed accent is the same setting read a second way and does not move the
+// platform's own answer.
 func TestThePlatformSetOnMacOSIsTheLiveSet(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("only macOS reads the set off the platform")
@@ -96,9 +85,6 @@ func TestThePlatformSetOnMacOSIsTheLiveSet(t *testing.T) {
 	}
 }
 
-// TestAPinnedThemeColourMovesTheAccentRowsAlone pins the reach of a chosen
-// theme colour: it rebuilds the rows the platform derives from the accent
-// and leaves every other name where the OS put it.
 func TestAPinnedThemeColourMovesTheAccentRowsAlone(t *testing.T) {
 	green := tokens.PlatformLight.SystemGreen
 	for _, a := range []system.Appearance{{}, {Dark: true}} {

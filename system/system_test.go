@@ -13,9 +13,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// fakeSource returns successive values from vals on each Read call,
-// repeating the last value once the slice is exhausted. Mirrors the
-// pattern used in theme/a11y/preferences_test.go.
 type fakeSource struct {
 	vals []system.Appearance
 	n    int
@@ -171,13 +168,10 @@ func TestFromSourceThemeReemitsOnChange(t *testing.T) {
 	}
 }
 
-// customThemeColor is a colour distinct from the platform's own accent, so
-// any leak of the platform's answer into a pinned stream is detectable.
+// Distinct from the platform's own accent, so any leak of the platform's answer
+// into a pinned stream is detectable.
 var customThemeColor = color.NRGBA{R: 0x00, G: 0x6E, B: 0x2E, A: 0xff}
 
-// TestFromSourceThemeWithThemeColorRebuildsTheAccentRows: a pinned theme
-// colour is what the emitted set's accent rows are rebuilt for, in both
-// appearances, and nothing else in the set moves.
 func TestFromSourceThemeWithThemeColorRebuildsTheAccentRows(t *testing.T) {
 	for _, a := range []system.Appearance{{}, {Dark: true}} {
 		src := &fakeSource{vals: []system.Appearance{a}}
@@ -195,8 +189,6 @@ func TestFromSourceThemeWithThemeColorRebuildsTheAccentRows(t *testing.T) {
 	}
 }
 
-// TestFromSourceThemeWithThemeColorBeatsTheOSAccent: the application chose
-// its colour, so whatever the desktop reports is ignored.
 func TestFromSourceThemeWithThemeColorBeatsTheOSAccent(t *testing.T) {
 	for _, a := range []system.Appearance{
 		{Accent: system.AccentPurple},
@@ -218,8 +210,7 @@ func TestFromSourceThemeWithThemeColorBeatsTheOSAccent(t *testing.T) {
 	}
 }
 
-// rawAccent is an arbitrary colour of the kind the Windows registry or a
-// KDE kdeglobals delivers — deliberately none of the enum accent colours.
+// Deliberately none of the enum accent colours.
 var rawAccent = color.NRGBA{R: 0x00, G: 0x78, B: 0xD7, A: 0xFF} // Windows default blue
 
 func TestFromSourceEmitsOnAccentColorChange(t *testing.T) {
@@ -278,11 +269,6 @@ func TestFromSourceThemeWithoutTypographyIsTheDefault(t *testing.T) {
 	}
 }
 
-// --- accessibility preferences composed into the theme ---
-
-// fakeA11ySource returns successive values from vals on each Read call,
-// repeating the last value once the slice is exhausted — the a11y twin of
-// fakeSource above.
 type fakeA11ySource struct {
 	vals []a11y.A11yPrefs
 	n    int
@@ -296,11 +282,6 @@ func (f *fakeA11ySource) Read() (a11y.A11yPrefs, error) {
 	return v, nil
 }
 
-// TestFromSourceThemeReduceMotionSnaps is the snap test: under an OS
-// reduce-motion preference the emitted motion scale has every duration at
-// zero, so an animated component that derives its frame count from the
-// scale — round(d·fps) = 0 frames for every stop — is at its target on the
-// first frame it draws.
 func TestFromSourceThemeReduceMotionSnaps(t *testing.T) {
 	appearance := &fakeSource{vals: []system.Appearance{{}}}
 	prefs := &fakeA11ySource{vals: []a11y.A11yPrefs{{ReduceMotion: true}}}
@@ -354,9 +335,9 @@ func TestFromSourceThemeReduceMotionOffKeepsMotion(t *testing.T) {
 }
 
 func TestFromSourceThemeDefaultA11yIsHermetic(t *testing.T) {
-	// Without WithA11ySource, FromSourceTheme must not read the machine's
-	// real accessibility preferences: the default is a constant all-off
-	// stream, so this asserts the full default emission regardless of host.
+	// Without WithA11ySource, FromSourceTheme must not read the machine's real
+	// accessibility preferences, so this asserts the full default emission on any
+	// host.
 	appearance := &fakeSource{vals: []system.Appearance{{}}}
 
 	themes, err := collect(system.FromSourceTheme(appearance, time.Hour).Take(1))
@@ -381,8 +362,6 @@ func TestFromSourceThemeDefaultA11yIsHermetic(t *testing.T) {
 }
 
 func TestFromSourceThemeReduceMotionToggleReemits(t *testing.T) {
-	// A preference change alone — the appearance never changes — re-emits
-	// the theme, normal motion first, reduced second.
 	appearance := &fakeSource{vals: []system.Appearance{{}}}
 	prefs := &fakeA11ySource{vals: []a11y.A11yPrefs{{}, {ReduceMotion: true}}}
 
@@ -404,9 +383,7 @@ func TestFromSourceThemeReduceMotionToggleReemits(t *testing.T) {
 	}
 }
 
-// TestPlatformColorWalksTheFallthrough walks the accessor down the same
-// fallthrough the stream applies, and pins the per-platform end of it: an
-// application that offers this colour as a choice and a stream with nothing
+// An application that offers this colour as a choice and a stream with nothing
 // chosen must never disagree about what it is.
 func TestPlatformColorWalksTheFallthrough(t *testing.T) {
 	desktop := color.NRGBA{R: 0x35, G: 0x84, B: 0xE4, A: 0xFF}
@@ -418,11 +395,10 @@ func TestPlatformColorWalksTheFallthrough(t *testing.T) {
 	}{
 		{"a desktop reporting a colour of its own", system.Appearance{AccentColor: desktop, AccentColorSet: true}, desktop, true},
 		{"a macOS accent colour chosen by name", system.Appearance{Accent: system.AccentPink}, colorOf(t, system.AccentPink), true},
-		// The raw colour wins where a source ever reports both, which is the
-		// order the stream resolves them in.
+		// The raw colour wins where a source reports both, which is the order the
+		// stream resolves them in.
 		{"both", system.Appearance{AccentColor: desktop, AccentColorSet: true, Accent: system.AccentPink}, desktop, true},
-		// Multicolour, an unsupported desktop, a failed read: the platform's
-		// own colour, where it has one.
+		// Multicolour, an unsupported desktop, a failed read.
 		{"nothing chosen", system.Appearance{}, platformOwnColor(t), runtime.GOOS == "darwin"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -437,15 +413,13 @@ func TestPlatformColorWalksTheFallthrough(t *testing.T) {
 	}
 }
 
-// platformOwnColor is the colour this platform paints an application that
-// has chosen none, or the zero colour where it paints none.
+// The zero colour where the platform paints none.
 func platformOwnColor(t *testing.T) color.NRGBA {
 	t.Helper()
 	c, _ := system.PlatformColor(system.Appearance{})
 	return c
 }
 
-// colorOf is the colour one named macOS accent carries.
 func colorOf(t *testing.T, a system.Accent) color.NRGBA {
 	t.Helper()
 	c, ok := a.Color()

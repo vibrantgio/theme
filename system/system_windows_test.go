@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// TestWindowsSourceCarriesAccentColor verifies the source glue: a registry
-// read that yields a colour lands in Appearance.AccentColor with the set
-// flag raised, and Dark stays false (dark mode is not read on Windows yet).
 func TestWindowsSourceCarriesAccentColor(t *testing.T) {
 	want := color.NRGBA{R: 0x00, G: 0x78, B: 0xD7, A: 0xFF}
 	src := &windowsSource{
@@ -25,8 +22,6 @@ func TestWindowsSourceCarriesAccentColor(t *testing.T) {
 	}
 }
 
-// TestWindowsSourceNoAccent verifies a failed registry read folds to the
-// zero Appearance, per the package's error contract.
 func TestWindowsSourceNoAccent(t *testing.T) {
 	src := &windowsSource{
 		readAccentFn: func() (color.NRGBA, bool) { return color.NRGBA{}, false },
@@ -40,9 +35,6 @@ func TestWindowsSourceNoAccent(t *testing.T) {
 	}
 }
 
-// TestReadAccentColorLive exercises the real registry read on a Windows
-// machine. Any modern desktop Windows has the DWM key; if the value is
-// absent the read must still fold cleanly rather than panic.
 func TestReadAccentColorLive(t *testing.T) {
 	c, ok := readAccentColor()
 	t.Logf("live DWM AccentColor: %+v (set=%v)", c, ok)

@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// TestNRGBAFromABGR pins the DWM AccentColor DWORD decode: the byte layout
-// is 0xAABBGGRR, and the alpha byte is discarded in favour of opaque.
 func TestNRGBAFromABGR(t *testing.T) {
 	cases := []struct {
 		name string
@@ -15,9 +13,8 @@ func TestNRGBAFromABGR(t *testing.T) {
 	}{
 		// Windows' default blue accent #0078D7 as DWM stores it.
 		{"default blue", 0xFFD77800, color.NRGBA{R: 0x00, G: 0x78, B: 0xD7, A: 0xFF}},
-		// Distinct channel bytes prove the ordering (R lowest, B highest).
+		// Distinct channel bytes prove the ordering.
 		{"channel order", 0x00332211, color.NRGBA{R: 0x11, G: 0x22, B: 0x33, A: 0xFF}},
-		// The alpha byte, whatever DWM wrote, never leaks through.
 		{"alpha discarded", 0xC4D77800, color.NRGBA{R: 0x00, G: 0x78, B: 0xD7, A: 0xFF}},
 		{"zero", 0x00000000, color.NRGBA{A: 0xFF}},
 		{"all ones", 0xFFFFFFFF, color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0xFF}},
@@ -29,10 +26,9 @@ func TestNRGBAFromABGR(t *testing.T) {
 	}
 }
 
-// TestGnomeAccentColorNames pins the GNOME name → colour table against
-// libadwaita's published accent_bg_color values, independently of the
-// package's own table, so a silent edit fails here. Inputs carry the
-// GVariant quoting and trailing newline gsettings actually emits.
+// The table is pinned independently of the package's own table, so a silent
+// edit fails here. Inputs carry the GVariant quoting and trailing newline that
+// gsettings emits.
 func TestGnomeAccentColorNames(t *testing.T) {
 	cases := []struct {
 		out  string
@@ -58,14 +54,12 @@ func TestGnomeAccentColorNames(t *testing.T) {
 			t.Errorf("gnomeAccentColor(%q) = %+v, want %+v", tc.out, got, tc.want)
 		}
 	}
-	// Unquoted input (defensive: some gsettings frontends strip quotes).
+	// Some gsettings frontends strip quotes.
 	if got, ok := gnomeAccentColor("blue"); !ok || got != (color.NRGBA{R: 0x35, G: 0x84, B: 0xE4, A: 0xFF}) {
 		t.Errorf("gnomeAccentColor(\"blue\") = %+v, %v; want the blue colour, true", got, ok)
 	}
 }
 
-// TestGnomeAccentColorRejects verifies unknown names, empty output and a
-// pre-47 GNOME's error text all fold to "no accent".
 func TestGnomeAccentColorRejects(t *testing.T) {
 	for _, out := range []string{
 		"",
@@ -79,7 +73,6 @@ func TestGnomeAccentColorRejects(t *testing.T) {
 	}
 }
 
-// TestKDEGlobalsAccent parses realistic kdeglobals fixtures.
 func TestKDEGlobalsAccent(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -150,7 +143,6 @@ func TestKDEGlobalsAccent(t *testing.T) {
 	}
 }
 
-// TestDesktopFromXDG pins the XDG_CURRENT_DESKTOP classification.
 func TestDesktopFromXDG(t *testing.T) {
 	cases := []struct {
 		env  string

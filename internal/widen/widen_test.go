@@ -11,11 +11,6 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// TestWhatMoves: every glyph of a face from Sideways has the shipped face's
-// segments with the same y values, and the shipped advance. So the cap
-// height, the x-height and the spacing of the text stay. A negative amount
-// narrows the stems under the same rule. A face from Outward with a
-// vertical amount also moves y values, and it keeps every advance.
 func TestWhatMoves(t *testing.T) {
 	for _, em := range []float64{0.03, -0.015} {
 		t.Run(strconv.FormatFloat(em, 'f', -1, 64), func(t *testing.T) {
@@ -101,14 +96,10 @@ func whatMoves(t *testing.T, wide []byte, yMoves bool) {
 	}
 }
 
-// TestTheHeightsMoveByHalfTheAmount: the top of the T and of the x is a
-// horizontal stroke with two corners, so a vertical amount ey moves it up
-// by half of ey, to the rounding of one font unit. The cap height and the
-// x-height of the drawn text therefore move up by half of ey: 0.18 px at
-// 13 pt and 0.14 px at 10 pt for ey = 0.027 em. This is the stroke
-// growing, not a taller x-height: the Typography role's rule that the
-// typeface's own x-height stays is against a taller lowercase, and a bar
-// thickened by ey grows the outline by half of ey.
+// A horizontal stroke with two corners moves up by half of a vertical amount ey,
+// to the rounding of one font unit. The rise is the stroke growing, not a taller
+// lowercase, so the Typography rule that the typeface's own x-height stays is
+// kept.
 func TestTheHeightsMoveByHalfTheAmount(t *testing.T) {
 	const ey = 0.027
 	tall, err := Outward(normal.TTF, 0.03, ey)
@@ -139,8 +130,8 @@ func TestTheHeightsMoveByHalfTheAmount(t *testing.T) {
 	}
 }
 
-// TestAStemIsWiderByTheAmount: the l is one vertical stem, so its box is
-// wider by the amount, to the rounding of one font unit on each side.
+// The l is one vertical stem, so its box widens by the amount, to the rounding
+// of one font unit on each side.
 func TestAStemIsWiderByTheAmount(t *testing.T) {
 	const em = 0.03
 	wide, err := Sideways(normal.TTF, em)

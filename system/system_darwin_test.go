@@ -11,14 +11,9 @@ import (
 	"github.com/vibrantgio/theme/system"
 )
 
-// TestDarkModeFlipEmitsWithinOneSecond exercises the real macOS source
-// against a real `defaults write`, asserting that the Live() observable
-// surfaces the change within the one-second budget.
-//
-// The test mutates the user's actual NSGlobalDomain — `defaults write -g
-// AppleInterfaceStyle Dark` cannot be aimed at a sandboxed domain. The
-// user's prior setting is captured up front and restored via t.Cleanup,
-// even on failure.
+// The test changes the user's real NSGlobalDomain: `defaults write -g
+// AppleInterfaceStyle Dark` cannot be aimed at a sandboxed domain. t.Cleanup
+// restores the prior setting, also on failure.
 func TestDarkModeFlipEmitsWithinOneSecond(t *testing.T) {
 	if _, err := exec.LookPath("defaults"); err != nil {
 		t.Skipf("defaults binary unavailable: %v", err)
@@ -27,13 +22,12 @@ func TestDarkModeFlipEmitsWithinOneSecond(t *testing.T) {
 	restore := captureAppleInterfaceStyle(t)
 	t.Cleanup(restore)
 
-	// Establish a known starting point: Light (key absent).
 	if err := setAppleInterfaceStyleLight(); err != nil {
 		t.Fatalf("setup: clear AppleInterfaceStyle: %v", err)
 	}
 
-	// 100 ms poll interval → emissions land within ~100–200 ms of cfprefsd
-	// updating, with comfortable margin under the 1 s acceptance budget.
+	// Emissions land within about 100–200 ms of cfprefsd updating, well under the
+	// 1 s budget.
 	const pollInterval = 100 * time.Millisecond
 	obs := system.Live(pollInterval)
 
@@ -43,15 +37,13 @@ func TestDarkModeFlipEmitsWithinOneSecond(t *testing.T) {
 			select {
 			case emissions <- a:
 			default:
-				// Channel buffer is large; dropping here would mask a
-				// runaway emitter. Failing fast is the right signal.
+				// The channel buffer is large; dropping here would mask a runaway emitter.
 				panic("emissions buffer overflow — Live emitting faster than test consumes")
 			}
 		}
 	})
 	t.Cleanup(sub.Unsubscribe)
 
-	// Drain the initial Light emission before flipping.
 	select {
 	case got := <-emissions:
 		if got.Dark {
@@ -61,7 +53,6 @@ func TestDarkModeFlipEmitsWithinOneSecond(t *testing.T) {
 		t.Fatal("never received initial Light emission from Live()")
 	}
 
-	// The acceptance deadline starts the moment we issue `defaults write`.
 	flipStart := time.Now()
 	if err := setAppleInterfaceStyleDark(); err != nil {
 		t.Fatalf("defaults write Dark: %v", err)
@@ -79,24 +70,20 @@ func TestDarkModeFlipEmitsWithinOneSecond(t *testing.T) {
 				t.Logf("Dark emission %v after defaults write", time.Since(flipStart))
 				return
 			}
-			// A residual Light emission can sneak in if the poll fired
-			// before cfprefsd settled; keep waiting.
+			// A residual Light emission can arrive if the poll fired before cfprefsd
+			// settled.
 		case <-time.After(remaining):
 			t.Fatalf("no Dark emission within 1 s of `defaults write`")
 		}
 	}
 }
 
-// captureAppleInterfaceStyle reads the current AppleInterfaceStyle key and
-// returns a function that restores the original state. If the key was
-// absent, the restore callback deletes whatever the test wrote.
 func captureAppleInterfaceStyle(t *testing.T) func() {
 	t.Helper()
 	out, err := exec.Command("defaults", "read", "-g", "AppleInterfaceStyle").Output()
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
-			// Key absent → restore by deleting whatever the test sets.
 			return func() { _ = setAppleInterfaceStyleLight() }
 		}
 		t.Fatalf("capture state: %v", err)
@@ -104,8 +91,8 @@ func captureAppleInterfaceStyle(t *testing.T) func() {
 	}
 	prev := strings.TrimSpace(string(out))
 	return func() {
-		// Best-effort restore; if it fails the user can re-toggle from
-		// System Settings — but we still log so the test report is honest.
+		// If the restore fails, the user can toggle the setting again in System
+		// Settings; the test still logs, so the report stays honest.
 		if err := exec.Command("defaults", "write", "-g", "AppleInterfaceStyle", prev).Run(); err != nil {
 			t.Logf("warning: failed to restore AppleInterfaceStyle=%s: %v", prev, err)
 		}
@@ -113,9 +100,8 @@ func captureAppleInterfaceStyle(t *testing.T) func() {
 }
 
 func setAppleInterfaceStyleLight() error {
-	// `defaults delete` returns nonzero if the key is already absent.
-	// That is not an error from the test's point of view — the
-	// post-condition we want is "key absent".
+	// `defaults delete` returns nonzero if the key is already absent, which is the
+	// post-condition the test wants.
 	cmd := exec.Command("defaults", "delete", "-g", "AppleInterfaceStyle")
 	if err := cmd.Run(); err != nil {
 		var ee *exec.ExitError

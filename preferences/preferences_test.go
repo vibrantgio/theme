@@ -22,15 +22,11 @@ func collect[T any](obs rx.Observable[T]) ([]T, error) {
 	return out, err
 }
 
-// TestPreferencesSurviveRestart: a value saved
-// in one "session" is observable in a fresh session that shares no in-memory
-// state — only the file on disk. The two LoadFrom calls operate on
-// independent Preferences values; nothing crosses the simulated restart
-// boundary except the bytes on disk.
+// The two LoadFrom calls share no in-memory state: only the bytes on disk cross
+// the simulated restart.
 func TestPreferencesSurviveRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "preferences.json")
 
-	// Session 1: app starts fresh — no file yet, Default returned without error.
 	first, err := preferences.LoadFrom(path)
 	if err != nil {
 		t.Fatalf("first load: %v", err)
@@ -39,7 +35,6 @@ func TestPreferencesSurviveRestart(t *testing.T) {
 		t.Fatalf("first load: got %+v, want Default %+v", first, preferences.Default)
 	}
 
-	// User picks a theme and toggles every a11y flag, then we persist.
 	saved := preferences.Preferences{
 		Theme: "dark",
 		A11y: a11y.A11yPrefs{
@@ -52,8 +47,6 @@ func TestPreferencesSurviveRestart(t *testing.T) {
 		t.Fatalf("save: %v", err)
 	}
 
-	// Session 2: simulated restart — *no* in-memory state from session 1
-	// reaches this load. The only path is via the file system.
 	second, err := preferences.LoadFrom(path)
 	if err != nil {
 		t.Fatalf("second load: %v", err)
@@ -63,11 +56,8 @@ func TestPreferencesSurviveRestart(t *testing.T) {
 	}
 }
 
-// TestPreferencesSurviveRestartViaObserve covers the same acceptance via the
-// rx.Observable seam used at app launch — that is, the value emitted by
-// Observe on a fresh subscription matches what was saved. The stream is live
-// and never completes, so the launch value is the first emission (Take(1))
-// rather than the whole stream.
+// The stream is live and never completes, so the launch value is the first
+// emission, Take(1), rather than the whole stream.
 func TestPreferencesSurviveRestartViaObserve(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "preferences.json")
 
@@ -91,9 +81,6 @@ func TestPreferencesSurviveRestartViaObserve(t *testing.T) {
 	}
 }
 
-// TestObserveEmitsOnSave is FX.5's Save/Observe agreement: a subscription
-// that is live when SaveTo writes the same path observes the new value —
-// the stream does not complete after the launch read.
 func TestObserveEmitsOnSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "preferences.json")
 
@@ -117,12 +104,10 @@ func TestObserveEmitsOnSave(t *testing.T) {
 		}
 	}
 
-	// Launch: no file yet, so the stream seeds with Default.
 	if got := await("the launch emission"); got != preferences.Default {
 		t.Fatalf("launch emission: got %+v, want Default %+v", got, preferences.Default)
 	}
 
-	// The settings screen saves; every live observer hears about it.
 	first := preferences.Preferences{Theme: "dark"}
 	if err := preferences.SaveTo(path, first); err != nil {
 		t.Fatalf("first save: %v", err)
@@ -131,7 +116,6 @@ func TestObserveEmitsOnSave(t *testing.T) {
 		t.Fatalf("after first save: got %+v, want %+v", got, first)
 	}
 
-	// And again — the stream stays live past the first write.
 	second := preferences.Preferences{Theme: "auto", A11y: a11y.A11yPrefs{HighContrast: true}}
 	if err := preferences.SaveTo(path, second); err != nil {
 		t.Fatalf("second save: %v", err)
@@ -141,10 +125,6 @@ func TestObserveEmitsOnSave(t *testing.T) {
 	}
 }
 
-// TestObserveSharesSavesAcrossSubscriptions: two independent Observe
-// subscriptions on one path both see a Save, and a subscription opened
-// after the Save starts from the saved value — the multicast replays the
-// latest, not the launch-time read.
 func TestObserveSharesSavesAcrossSubscriptions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "preferences.json")
 
@@ -180,7 +160,6 @@ func TestObserveSharesSavesAcrossSubscriptions(t *testing.T) {
 		t.Fatalf("subscriber 1 after save: got %+v, want %+v", got, saved)
 	}
 
-	// A late subscriber starts from the saved value immediately.
 	got, err := collect(preferences.ObserveFrom(path).Take(1))
 	if err != nil {
 		t.Fatalf("late observe: %v", err)
@@ -203,8 +182,8 @@ func TestLoadMissingFileReturnsDefault(t *testing.T) {
 }
 
 func TestSaveCreatesIntermediateDirs(t *testing.T) {
-	// The config dir under os.UserConfigDir typically does not exist on first
-	// launch — Save must create it.
+	// The config directory often does not exist on first launch, so Save must
+	// create it.
 	path := filepath.Join(t.TempDir(), "fresh", "nested", "preferences.json")
 
 	if err := preferences.SaveTo(path, preferences.Preferences{Theme: "light"}); err != nil {
@@ -252,15 +231,10 @@ func TestSaveOverwrites(t *testing.T) {
 	}
 }
 
-// TestObserveSurvivesShellChurn is G0C.5's regression, and the reason this
-// package came off a bare rx.Subject. The stream registry is process-global
-// and never pruned, so its subscriptions are the whole life of the process:
-// a window opens, observes the user's preferences, and closes again, over and
-// over. Under a bare rx.Subject each of those cost a subscription slot
-// permanently — the 33rd Observe on one path failed with "out of subject
-// subscriptions", against whichever caller happened to be next — and each
-// departure left a frozen cursor that would eventually pin SaveTo. Neither
-// can happen now, and every cycle must still see the value last saved.
+// The stream registry is process-global and never pruned, so a window that
+// opens and closes again observes one path over and over. Under a bare
+// rx.Subject the 33rd Observe on one path failed with "out of subject
+// subscriptions", and each departure left a frozen cursor that would pin SaveTo.
 func TestObserveSurvivesShellChurn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "preferences.json")
 
@@ -305,11 +279,9 @@ func TestObserveSurvivesShellChurn(t *testing.T) {
 	}
 }
 
-// TestSaveIsNotBlockedByAStalledObserver is the harsher half of the same
-// defect: a live observer that stops draining must not pin the ring buffer's
-// window. If it did, SaveTo would block forever once it had written bufCap
-// more values — on the goroutine that called Save, which in an application
-// is the one laying out the frame.
+// If a stalled observer pinned the ring buffer's window, SaveTo would block
+// forever after bufCap more values, on the goroutine that called Save, which in
+// an application lays out the frame.
 func TestSaveIsNotBlockedByAStalledObserver(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "preferences.json")
 

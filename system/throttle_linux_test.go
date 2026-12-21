@@ -8,10 +8,8 @@ import (
 
 var testColor = color.NRGBA{R: 0x35, G: 0x84, B: 0xE4, A: 0xFF}
 
-// TestLinuxAccentThrottled mirrors the darwin throttle contract: the accent
-// reader — a fork+exec of gsettings on GNOME — is invoked at most once per
-// accentInterval, not once per Read. Uses an injected clock and a counting
-// reader so the assertion is deterministic and performs no exec.
+// An injected clock and a counting reader keep the assertion deterministic,
+// with no exec.
 func TestLinuxAccentThrottled(t *testing.T) {
 	var clock time.Time
 	accentReads := 0
@@ -46,8 +44,6 @@ func TestLinuxAccentThrottled(t *testing.T) {
 	}
 }
 
-// TestLinuxAccentReadOnFirstCall verifies the first Read() always reads the
-// accent (no stale zero before the first interval elapses).
 func TestLinuxAccentReadOnFirstCall(t *testing.T) {
 	var clock time.Time
 	accentReads := 0
@@ -71,9 +67,6 @@ func TestLinuxAccentReadOnFirstCall(t *testing.T) {
 	}
 }
 
-// TestLinuxAccentRefreshesAfterInterval verifies the cache refreshes once
-// the interval has elapsed — including a transition to "no accent", so a
-// user clearing the accent is eventually observed.
 func TestLinuxAccentRefreshesAfterInterval(t *testing.T) {
 	var clock time.Time
 	c, set := testColor, true
@@ -86,22 +79,17 @@ func TestLinuxAccentRefreshesAfterInterval(t *testing.T) {
 	if a, _ := src.Read(); !a.AccentColorSet || a.AccentColor != testColor {
 		t.Fatalf("initial accent=%+v set=%v; want the colour", a.AccentColor, a.AccentColorSet)
 	}
-	// Clear the underlying accent; before the interval elapses the cache holds.
 	c, set = color.NRGBA{}, false
 	clock = clock.Add(9 * time.Second)
 	if a, _ := src.Read(); !a.AccentColorSet {
 		t.Errorf("accent before interval cleared; want the cached colour")
 	}
-	// After the interval, the cleared state is picked up.
 	clock = clock.Add(2 * time.Second) // total 11 s ≥ 10 s
 	if a, _ := src.Read(); a.AccentColorSet {
 		t.Errorf("accent after interval still set; want no accent")
 	}
 }
 
-// TestLinuxSourceNoAccent verifies the zero path: a reader that finds no
-// accent yields an Appearance whose AccentColorSet is false and whose Dark
-// is false (dark mode is not read on Linux yet).
 func TestLinuxSourceNoAccent(t *testing.T) {
 	src := &linuxSource{
 		accentInterval: 10 * time.Second,

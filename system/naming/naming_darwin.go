@@ -14,8 +14,6 @@ import "C"
 
 import "unsafe"
 
-// platformCompare asks Foundation for the order, so a list draws the order
-// the reader already sees in the platform's own file browser.
 func platformCompare(a, b string) int {
 	ca := C.CString(a)
 	defer C.free(unsafe.Pointer(ca))

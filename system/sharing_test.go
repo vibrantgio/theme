@@ -1,18 +1,9 @@
 package system_test
 
-// The poller-count proof: a counting Source whose completed reads are the
-// observable fact, driven at one and at three subscribers. The read counts
-// at both subscriber counts match exactly, because there is exactly one
-// loop however many subscribers attach. A stream that ran a poll loop per
-// subscription would show them diverging (4 reads for one subscriber
-// against 222 for three, measured).
-//
-// The sources are gated: Read blocks until the test feeds a value, so a
-// "read" happens exactly when the test allows one and the counts are
-// deterministic rather than wall-clock samples. Feeding is orchestrated —
-// the next value is released only after every subscriber has reported the
-// previous one — so conflation can never skip an emission a subscriber is
-// still owed.
+// A stream that ran a poll loop per subscription would show the read counts
+// diverging (4 reads for one subscriber against 222 for three, measured). The
+// next value is released only after every subscriber reported the previous one,
+// so conflation cannot skip an emission that a subscriber is still owed.
 
 import (
 	"sync/atomic"
@@ -24,9 +15,7 @@ import (
 	"github.com/vibrantgio/theme/system"
 )
 
-// gatedSource is a counting Source: Read blocks until a value is fed on
-// vals, and reads counts COMPLETED reads — the number of values the poll
-// loop actually consumed.
+// reads counts completed reads: the values that the poll loop consumed.
 type gatedSource struct {
 	vals  chan system.Appearance
 	reads atomic.Int32
@@ -42,7 +31,6 @@ func (g *gatedSource) Read() (system.Appearance, error) {
 	return v, nil
 }
 
-// gatedA11ySource is the a11y twin of gatedSource.
 type gatedA11ySource struct {
 	vals  chan a11y.A11yPrefs
 	reads atomic.Int32
@@ -58,9 +46,6 @@ func (g *gatedA11ySource) Read() (a11y.A11yPrefs, error) {
 	return v, nil
 }
 
-// subscribeCounting subscribes n observers to obs on the concurrent
-// scheduler and returns a channel that receives one signal per emission
-// per subscriber, plus the subscriptions.
 func subscribeCounting[T any](t *testing.T, obs rx.Observable[T], n int) (<-chan struct{}, []rx.Subscription) {
 	t.Helper()
 	emitted := make(chan struct{}, 64)
@@ -76,7 +61,6 @@ func subscribeCounting[T any](t *testing.T, obs rx.Observable[T], n int) (<-chan
 	return emitted, subs
 }
 
-// awaitEmissions fails the test unless n emission signals arrive in time.
 func awaitEmissions(t *testing.T, emitted <-chan struct{}, n int, what string) {
 	t.Helper()
 	for i := 0; i < n; i++ {
@@ -89,8 +73,6 @@ func awaitEmissions(t *testing.T, emitted <-chan struct{}, n int, what string) {
 	}
 }
 
-// feed hands one value to the single poll loop, failing if no loop is
-// there to take it.
 func feed[T any](t *testing.T, ch chan<- T, v T, what string) {
 	t.Helper()
 	select {
@@ -100,8 +82,6 @@ func feed[T any](t *testing.T, ch chan<- T, v T, what string) {
 	}
 }
 
-// appearanceReadsAt drives one FromSource stream with n subscribers through
-// a light→dark flip and returns how many source reads that took.
 func appearanceReadsAt(t *testing.T, n int) int32 {
 	t.Helper()
 	src := newGatedSource()
@@ -122,10 +102,6 @@ func appearanceReadsAt(t *testing.T, n int) int32 {
 	return src.reads.Load()
 }
 
-// TestFromSourceSharesOnePollLoop is the FX.5 acceptance: the number of
-// source reads it takes to deliver a light→dark flip to every subscriber
-// is the same at one and at three subscribers — one shared loop, not one
-// loop per subscription.
 func TestFromSourceSharesOnePollLoop(t *testing.T) {
 	one := appearanceReadsAt(t, 1)
 	three := appearanceReadsAt(t, 3)
@@ -157,8 +133,6 @@ func a11yReadsAt(t *testing.T, n int) int32 {
 	return src.reads.Load()
 }
 
-// TestA11yFromSourceSharesOnePollLoop gives theme/a11y's same-shaped
-// stream the same proof: reads at one and three subscribers match.
 func TestA11yFromSourceSharesOnePollLoop(t *testing.T) {
 	one := a11yReadsAt(t, 1)
 	three := a11yReadsAt(t, 3)
@@ -170,9 +144,6 @@ func TestA11yFromSourceSharesOnePollLoop(t *testing.T) {
 	}
 }
 
-// themeReadsAt drives one FromSourceTheme stream — which composes the
-// appearance and a11y streams via CombineLatest2 — with n subscribers
-// through a light→dark flip, and returns the reads each source took.
 func themeReadsAt(t *testing.T, n int) (appearance, prefs int32) {
 	t.Helper()
 	appSrc := newGatedSource()
@@ -196,10 +167,6 @@ func themeReadsAt(t *testing.T, n int) (appearance, prefs int32) {
 	return appSrc.reads.Load(), a11ySrc.reads.Load()
 }
 
-// TestFromSourceThemeSharesOnePollLoopPerSource pins the composed stream's
-// cost: n theme subscribers produce ONE appearance poller and ONE a11y
-// poller, so the read counts on both sources match at one and at three
-// subscribers.
 func TestFromSourceThemeSharesOnePollLoopPerSource(t *testing.T) {
 	app1, prefs1 := themeReadsAt(t, 1)
 	app3, prefs3 := themeReadsAt(t, 3)
@@ -217,10 +184,6 @@ func TestFromSourceThemeSharesOnePollLoopPerSource(t *testing.T) {
 	}
 }
 
-// TestFromSourceLateSubscriberReplaysLatest pins the replay half of the
-// FX.5 contract: a subscriber that attaches after the first read — the
-// second layer of every window — immediately observes the
-// current appearance instead of waiting out a poll interval.
 func TestFromSourceLateSubscriberReplaysLatest(t *testing.T) {
 	src := newGatedSource()
 	obs := system.FromSource(src, time.Hour) // one read, then nothing for an hour

@@ -6,23 +6,9 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// windowsSource reads the accent colour from the registry:
-// HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM, value AccentColor, an
-// ABGR DWORD holding the arbitrary colour the user picked in Settings →
-// Personalization → Colors. That colour cannot be an [Accent] enum value,
-// so it travels as Appearance.AccentColor (see the decode in
-// nrgbaFromABGR). Reading uses golang.org/x/sys/windows/registry — pure
-// syscalls, no cgo; the module already carried x/sys transitively via Gio,
-// so this promotes an existing dependency to direct rather than adding one.
-//
-// Unlike the darwin source there is no throttle: a registry query is a few
-// syscalls, microseconds against the poll interval, so every Read reflects
-// fresh state.
-//
-// Dark mode is not read yet — Dark stays false. A live implementation
-// would read HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion
-// \Themes\Personalize\AppsUseLightTheme; that is a later milestone (see
-// the package doc's support matrix).
+// golang.org/x/sys/windows/registry is pure syscalls, no cgo. Unlike the darwin
+// source there is no throttle: a registry query is a few syscalls, microseconds
+// against the poll interval.
 type windowsSource struct {
 	readAccentFn func() (color.NRGBA, bool) // injectable for tests
 }
@@ -39,10 +25,6 @@ func (s *windowsSource) Read() (Appearance, error) {
 	}, nil
 }
 
-// readAccentColor reads and decodes the DWM AccentColor value. Any failure
-// — key or value absent, wrong type — folds to "no accent", per the
-// package's error contract: a broken source is indistinguishable from no
-// accent override.
 func readAccentColor() (color.NRGBA, bool) {
 	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\DWM`, registry.QUERY_VALUE)
 	if err != nil {
@@ -56,10 +38,9 @@ func readAccentColor() (color.NRGBA, bool) {
 	return nrgbaFromABGR(uint32(v)), true
 }
 
-// platformColor reports no colour: Windows publishes nothing an application
-// that has chosen none should paint itself with — the DWM AccentColor is
-// the user's own choice and arrives as Appearance.AccentColor — so a stream
-// with no palette option keeps the package's own default pair.
+// The DWM AccentColor is the user's own choice and arrives as
+// Appearance.AccentColor, so Windows publishes no colour that an application
+// that has chosen none should paint itself with.
 func platformColor() (color.NRGBA, bool) { return color.NRGBA{}, false }
 
 func defaultSource() Source { return newWindowsSource() }

@@ -18,25 +18,18 @@ import (
 	"unsafe"
 )
 
-// Available reports that macOS has an open panel of its own, which it has
-// had for as long as there has been an AppKit.
+// An application asks Available before it decides which chooser to raise.
 func Available() bool { return true }
 
-// ChooseDirectory presents the platform's open panel over the window of the
-// given view and returns the directory the reader chose. ok is false where
-// they cancelled, and the caller changes nothing then.
-//
-// view is the CFTypeRef Gio hands out in an app.AppKitViewEvent; the panel
-// is a sheet on that view's window. A zero view, or one whose window has
-// gone, gets a standalone panel rather than none.
-//
-// The panel is directories only, one of them, opened at dir, with Cancel
-// and Open, and the library draws nothing of it.
-//
-// It blocks until the reader answers, so it belongs off the render
-// goroutine — in an mvu command, not in an update. AppKit presents from the
-// main thread, which is a thread this call is not on and must not become:
-// the work is put on the main queue and the answer comes back on it.
+// ok is false where the reader cancelled, and the caller changes nothing then.
+// dir is the directory the panel opens at; an empty dir leaves the start
+// directory to the platform.
+// view is the CFTypeRef that Gio hands out in an app.AppKitViewEvent; a zero
+// view, or one whose window has gone, gets a standalone panel rather than none.
+// It blocks until the reader answers, so call it off the render goroutine: in an
+// mvu command, not in an update. AppKit presents only from the main thread,
+// which this call is not on and must not become: the work is put on the main
+// queue and the answer comes back on it.
 func ChooseDirectory(view uintptr, dir string) (path string, ok bool) {
 	// One buffered slot, so the main queue hands the answer over and
 	// returns whether this goroutine has reached the receive yet or not.

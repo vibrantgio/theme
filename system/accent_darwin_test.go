@@ -2,9 +2,6 @@ package system
 
 import "testing"
 
-// TestAccentFromIndex pins the raw AppleAccentColor → Accent table for the
-// full documented range −1..7 (7 is unassigned by macOS and must fold to
-// the default), plus out-of-range values.
 func TestAccentFromIndex(t *testing.T) {
 	cases := []struct {
 		raw  int
@@ -18,9 +15,9 @@ func TestAccentFromIndex(t *testing.T) {
 		{4, AccentBlue},
 		{5, AccentPurple},
 		{6, AccentPink},
-		{7, AccentDefault},  // unassigned by macOS; fold, don't guess
-		{-2, AccentDefault}, // out of range low
-		{42, AccentDefault}, // out of range high
+		{7, AccentDefault}, // unassigned by macOS; fold, don't guess
+		{-2, AccentDefault},
+		{42, AccentDefault},
 	}
 	for _, tc := range cases {
 		if got := accentFromIndex(tc.raw); got != tc.want {
@@ -29,9 +26,6 @@ func TestAccentFromIndex(t *testing.T) {
 	}
 }
 
-// TestAccentColorTotal verifies Color() is defined for every named accent
-// except AccentDefault, and undefined outside the enum, so the palette
-// fallback path is exactly the "no override" set.
 func TestAccentColorTotal(t *testing.T) {
 	for a := AccentRed; a <= AccentGraphite; a++ {
 		if _, ok := a.Color(); !ok {

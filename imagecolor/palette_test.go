@@ -8,14 +8,9 @@ import (
 	"github.com/vibrantgio/theme/color"
 )
 
-// The palette fixtures reuse the image fixtures' colours, which is the point
-// of the exercise: the two entry points are meant to rank the same colours the
-// same way, so a test that ranked a palette by different colours would prove
-// nothing about that.
+// The palette fixtures reuse the image fixtures' colours, because the two entry
+// points must rank the same colours the same way.
 
-// repeat is a palette entry listed n times — the shape a curated palette
-// arrives in, where eight kinds of token are drawn in one colour and one
-// kind in another.
 func repeat(c stdcolor.NRGBA, n int) []stdcolor.NRGBA {
 	out := make([]stdcolor.NRGBA, n)
 	for i := range out {
@@ -32,11 +27,6 @@ func palette(parts ...[]stdcolor.NRGBA) []stdcolor.NRGBA {
 	return out
 }
 
-// TestExtractPaletteRanksLikeTheImagePath is the core fixture, and it is the
-// image path's core fixture written as a palette: the same four colours in the
-// same proportions, ranked the same way. The three vivid entries lead the grey
-// that fills more of the palette than all three together, and among themselves
-// they fall in the order their prominence implies.
 func TestExtractPaletteRanksLikeTheImagePath(t *testing.T) {
 	got := ExtractPalette(palette(
 		repeat(grey, 60),
@@ -60,10 +50,6 @@ func TestExtractPaletteRanksLikeTheImagePath(t *testing.T) {
 	}
 }
 
-// TestExtractPaletteWeighsRepeats pins how a caller weights an entry: by
-// listing it more than once. One blue against one slightly less vivid orange
-// is the blue's answer; the same two with the orange listed twice is the
-// orange's, because share is the other half of what prominence measures.
 func TestExtractPaletteWeighsRepeats(t *testing.T) {
 	once := ExtractPalette([]stdcolor.NRGBA{orange, blue})
 	if len(once) != 2 || once[0].Color != blue {
@@ -78,12 +64,8 @@ func TestExtractPaletteWeighsRepeats(t *testing.T) {
 	}
 }
 
-// TestExtractPaletteGathersOneHue holds the gathering step, which a palette
-// needs as much as a photograph does: a style that draws its strings pale and
-// its keywords deep in one blue has one blue, not three, and an answer that
-// spent three of its places on it would offer a choice it does not have. The
-// three entries are built at one OKLCh hue so the fixture cannot drift into
-// being three hues by accident.
+// The three entries are built at one OKLCh hue so the fixture cannot drift into
+// three hues by accident.
 func TestExtractPaletteGathersOneHue(t *testing.T) {
 	l, chroma, hue := color.OKLChFromNRGBA(blue)
 	pale := color.NRGBAFromOKLCh(l+0.20, chroma*0.6, hue)
@@ -100,11 +82,6 @@ func TestExtractPaletteGathersOneHue(t *testing.T) {
 	}
 }
 
-// TestExtractPaletteNearGrey is the degenerate palette the style gallery will
-// actually meet: a base whose whole scheme is greys, told apart by weight
-// rather than by colour. It has to come back as its own greys ranked by how
-// much of the palette they are — muted candidates — rather than as whichever
-// grey rounding gave the largest hue to.
 func TestExtractPaletteNearGrey(t *testing.T) {
 	var (
 		black = rgb(0x00, 0x00, 0x00)
@@ -127,9 +104,6 @@ func TestExtractPaletteNearGrey(t *testing.T) {
 	}
 }
 
-// TestExtractPaletteDegenerate walks the cases that have no colours to rank,
-// or only one. None of them is a special case in the code and none of them may
-// need one.
 func TestExtractPaletteDegenerate(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -162,9 +136,6 @@ func TestExtractPaletteDegenerate(t *testing.T) {
 	}
 }
 
-// TestExtractPaletteSkipsTransparent holds the alpha rule the image path has:
-// an entry nobody can see is not a colour the palette has, and it does not
-// dilute the shares of the ones that are.
 func TestExtractPaletteSkipsTransparent(t *testing.T) {
 	clear := stdcolor.NRGBA{R: 0x00, G: 0xff, B: 0x00, A: 0x02}
 	got := ExtractPalette([]stdcolor.NRGBA{red, clear, blue})
@@ -178,16 +149,14 @@ func TestExtractPaletteSkipsTransparent(t *testing.T) {
 	}
 }
 
-// TestExtractPaletteOrderIndependent is the determinism the whole feature
-// rests on: a palette read off a style comes out of a map somewhere, and the
-// answer must not depend on which order it happened to arrive in.
+// A palette read off a style comes out of a map, so the answer must not depend
+// on the order of its entries.
 func TestExtractPaletteOrderIndependent(t *testing.T) {
 	in := palette(repeat(grey, 5), repeat(orange, 3), repeat(blue, 2), repeat(beige, 4))
 	want := ExtractPalette(in)
-	// A fixed stride rather than a random shuffle — a test that fails only
-	// sometimes is a test nobody can act on. The stride is coprime with the
-	// length, so it visits every entry exactly once and the two lists hold
-	// the same colours in a thoroughly different order.
+	// A fixed stride, not a random shuffle: a test that fails only sometimes is a
+	// test nobody can act on. The stride is coprime with the length, so it visits
+	// every entry exactly once.
 	shuffled := make([]stdcolor.NRGBA, len(in))
 	for i := range in {
 		shuffled[i] = in[(i*5)%len(in)]
@@ -204,15 +173,11 @@ func TestExtractPaletteOrderIndependent(t *testing.T) {
 	}
 }
 
-// TestExtractPaletteWithOptions holds that the options a palette can honour
-// are honoured, and that the one it cannot is harmless.
 func TestExtractPaletteWithOptions(t *testing.T) {
 	in := []stdcolor.NRGBA{red, orange, green, blue, grey, beige}
 	if got := ExtractPaletteWith(in, Options{Max: 2}); len(got) != 2 {
 		t.Errorf("Max 2 gave %d candidates %v", len(got), colors(got))
 	}
-	// Samples is an image's pixel budget and a palette has no pixels; naming
-	// one must not change the answer.
 	want := ExtractPalette(in)
 	got := ExtractPaletteWith(in, Options{Samples: 4})
 	if len(got) != len(want) {

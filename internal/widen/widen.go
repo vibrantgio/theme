@@ -1,5 +1,3 @@
-// Package widen makes the stems and the horizontal strokes of a TrueType
-// face wider without a change to its spacing.
 package widen
 
 import (
@@ -9,25 +7,16 @@ import (
 	"sort"
 )
 
-// Sideways returns a copy of the TrueType font ttf whose simple glyphs are
-// wider by em in total. A negative em makes them narrower. Each point
-// moves by the x part of its outward miter, by half of em on each side of a
-// stroke. No y value changes, and no advance changes. Each glyph's left
-// side bearing in hmtx becomes its new xMin. Composite glyphs are copied as
-// they are, so they draw their widened components. The copy writes loca in
-// the long format.
+// em is the total widening, in em; a negative em narrows. No y value and no
+// advance changes. Composite glyphs are copied as they are, so they draw their
+// widened components.
 func Sideways(ttf []byte, em float64) ([]byte, error) {
 	return Outward(ttf, em, 0)
 }
 
-// Outward returns a copy of the TrueType font ttf whose simple glyphs are
-// wider by ex in total and taller by ey in total, in em. Each point moves
-// by its outward miter: the x part times half of ex, and the y part times
-// half of ey. So a stem grows by ex and a horizontal stroke by ey, half on
-// each side. No advance changes. Each glyph's x bounds follow its points,
-// and its y bounds follow them when ey is not zero. Its left side bearing
-// in hmtx becomes its new xMin. The other
-// tables are copied as they are, so the line height does not change.
+// ex and ey are the total growths, in em, half on each side. No advance
+// changes, and the other tables are copied as they are, so the line height does
+// not change.
 func Outward(ttf []byte, ex, ey float64) ([]byte, error) {
 	be := binary.BigEndian
 	if len(ttf) < 12 {
@@ -134,13 +123,9 @@ func checksum(b []byte) uint32 {
 	return s
 }
 
-// errGlyph is the error for a simple glyph whose data ends early.
 var errGlyph = errors.New("widen: short glyph")
 
-// glyph rewrites one simple glyph with each point moved along its outward
-// miter: x by hx font units times the miter's x part, and y by hy font units
-// times its y part. The flags keep only the on-curve bit, and every
-// coordinate is written as a two-byte delta.
+// hx and hy are in font units.
 func glyph(g []byte, hx, hy float64) (res []byte, err error) {
 	defer func() {
 		if recover() != nil {
@@ -195,8 +180,7 @@ func glyph(g []byte, hx, hy float64) (res []byte, err error) {
 	read(xs, 2, 16)
 	read(ys, 4, 32)
 
-	// The sign of the summed area gives the winding. TrueType outer
-	// contours run clockwise, and their outward normal is (-dy, dx).
+	// TrueType outer contours run clockwise, and their outward normal is (-dy, dx).
 	area := 0.0
 	start := 0
 	for _, e := range ends {
@@ -223,8 +207,8 @@ func glyph(g []byte, hx, hy float64) (res []byte, err error) {
 			nt := start + (k+1)%cnt
 			n1x, n1y := outward(xs[pr], ys[pr], xs[i], ys[i], sgn)
 			n2x, n2y := outward(xs[i], ys[i], xs[nt], ys[nt], sgn)
-			// The miter is (n1+n2)/(1+n1·n2). The divisor stops at
-			// 0.25, so a sharp corner moves at most eight times hx or hy.
+			// The divisor stops at 0.25, so a sharp corner moves at most eight times hx or
+			// hy.
 			d := max(1+n1x*n2x+n1y*n2y, 0.25)
 			nx[i] = xs[i] + int(math.Round((n1x+n2x)/d*hx))
 			ny[i] = ys[i] + int(math.Round((n1y+n2y)/d*hy))
@@ -264,8 +248,7 @@ func glyph(g []byte, hx, hy float64) (res []byte, err error) {
 	return res, nil
 }
 
-// outward is the unit outward normal of the edge from (x0, y0) to (x1, y1),
-// or zero for an edge of no length.
+// Zero for an edge of no length.
 func outward(x0, y0, x1, y1 int, sgn float64) (float64, float64) {
 	dx, dy := float64(x1-x0), float64(y1-y0)
 	l := math.Hypot(dx, dy)

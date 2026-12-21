@@ -4,11 +4,10 @@
 
 #include "panel_darwin.h"
 
-// The Go side of the answer (panel_darwin.go), declared the way the other
-// Objective-C in the organization declares its Go exports rather than through
-// the generated header. The path is owned by the panel's autorelease pool and
-// is valid only for the duration of this call, which is why the Go side copies
-// it there and then.
+// Declared the way the other Objective-C in the organization declares its Go
+// exports, rather than through the generated header. The path is owned by the
+// panel's autorelease pool and is valid only for the duration of this call, so
+// the Go side copies it there and then.
 extern void vgioOpenPanelChosen(uintptr_t handle, char *path);
 
 void vgio_openpanel_directory(uintptr_t view, const char *dir, uintptr_t handle) {

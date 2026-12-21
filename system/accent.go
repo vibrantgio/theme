@@ -2,22 +2,13 @@ package system
 
 import "image/color"
 
-// Accent identifies the OS accent colour, normalized across platforms. The
-// zero value, AccentDefault, means "no accent override": the Multicolour
-// setting on macOS, every platform whose shim has no live accent source,
-// and a Source whose Read failed. That choice is what keeps the package's
-// error contract honest — the zero Appearance really is "light mode with
-// no accent", never a spurious red. Which colour a stream then derives
-// from is the platform's, not the enum's (see the package doc).
-//
-// On macOS the raw AppleAccentColor key is an integer the darwin shim maps
-// onto this enum (see accentFromIndex): -1 graphite, 0 red, 1 orange,
-// 2 yellow, 3 green, 4 blue, 5 purple, 6 pink; an absent key means
-// Multicolour → AccentDefault.
+// The zero value, AccentDefault, means no accent override: the Multicolour
+// setting on macOS, a platform with no live accent source, and a Source whose
+// Read failed. So the zero Appearance is light mode with no accent, never a
+// spurious red.
 type Accent int
 
 const (
-	// AccentDefault is "no accent override": use the theme's own palette.
 	AccentDefault Accent = iota
 	AccentRed
 	AccentOrange
@@ -29,12 +20,8 @@ const (
 	AccentGraphite
 )
 
-// accentColors are the colours each named accent stands for: Apple's
-// published System Colors (HIG "System Colors", macOS light appearance,
-// sRGB). Graphite uses systemGray. On a platform with no colour set of its
-// own the accent rows of the recorded set are rebuilt for this colour
-// through tokens.PlatformColors.WithAccent, so an accented button matches
-// the OS accent.
+// Apple's published System Colors (HIG "System Colors", macOS light appearance,
+// sRGB). Graphite uses systemGray.
 var accentColors = map[Accent]color.NRGBA{
 	AccentRed:      {R: 0xFF, G: 0x3B, B: 0x30, A: 0xFF}, // systemRed
 	AccentOrange:   {R: 0xFF, G: 0x95, B: 0x00, A: 0xFF}, // systemOrange
@@ -46,8 +33,7 @@ var accentColors = map[Accent]color.NRGBA{
 	AccentGraphite: {R: 0x8E, G: 0x8E, B: 0x93, A: 0xFF}, // systemGray
 }
 
-// Color returns the accent's colour. ok is false for AccentDefault and
-// any value outside the enum — the "keep the theme's own palette" cases.
+// ok is false for AccentDefault and any value outside the enum.
 func (a Accent) Color() (c color.NRGBA, ok bool) {
 	c, ok = accentColors[a]
 	return c, ok

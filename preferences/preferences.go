@@ -1,41 +1,3 @@
-// Package preferences persists the user's explicit appearance choice — a
-// theme name and the accessibility overrides — across launches, as JSON in
-// an OS-appropriate config directory.
-//
-// Reach for it when the application offers its own light/dark/auto control
-// and that choice has to survive a restart. [Load] and [Save] take an
-// application name and resolve the path themselves; [LoadFrom] and [SaveTo]
-// take an explicit path, which is what a test points at a temporary
-// directory. The file is:
-//
-//   - darwin:  ~/Library/Application Support/<appName>/preferences.json
-//   - linux:   $XDG_CONFIG_HOME/<appName>/preferences.json (or ~/.config/...)
-//   - windows: %AppData%\<appName>\preferences.json
-//
-// That is [os.UserConfigDir], not gioui's app.DataDir, because preferences
-// are config rather than data — and it keeps this module free of a Gio
-// dependency.
-//
-// Two things to know before wiring it up. [Observe] is a live stream since
-// FX.5: it emits the persisted value on subscription and then re-emits on
-// every [Save]/[SaveTo] to the same path from this process — it never
-// completes, so unsubscribe (or Take) when done, and note that writes made
-// by other processes or by hand are NOT observed; there is no file watcher,
-// only the in-process Save notification. Since G0C.5 it rides
-// [github.com/vibrantgio/mvu/stream.Value], so a subscriber that falls behind
-// converges on the newest preferences rather than replaying every save it
-// missed — which is what a current-value stream should do, and the reason
-// this is not the mechanism for anything whose every emission is
-// load-bearing. And nothing here turns the stored
-// Theme name into a theme value — there is no name-to-theme mapping in this
-// module yet, so an application persists a string and is entirely
-// responsible for interpreting it, including for the A11y overrides, which
-// are recorded and applied by no one.
-//
-// A missing file is deliberately not an error. Load returns [Default] and a
-// nil error, so first launch takes the same code path as every later one;
-// the cost is that an unreadable file and a fresh install are only
-// distinguishable by the error, never by the value.
 package preferences
 
 import (
@@ -51,23 +13,20 @@ import (
 	"github.com/vibrantgio/theme/a11y"
 )
 
-// Preferences is the persistent user-preference set: a chosen theme name
-// and accessibility overrides. All fields are comparable so the value can
-// be used with rx.DistinctUntilChanged.
-//
-// Theme is a free-form name (e.g. "light", "dark", "auto"); the mapping
-// from name to a concrete theme.Theme is owned by later theme milestones.
-// The empty string means "unset" — first-launch state.
+// All fields are comparable so that the value can be used with
+// rx.DistinctUntilChanged. The empty Theme means unset, the first-launch state.
+// The application interprets the Theme name and the A11y overrides; this module
+// applies neither.
 type Preferences struct {
 	Theme string         `json:"theme"`
 	A11y  a11y.A11yPrefs `json:"a11y"`
 }
 
-// Default is the first-launch value: empty theme name, all a11y flags off.
 var Default = Preferences{}
 
-// Path returns the OS-appropriate preferences file path for the given app
-// name. It does not create the file or any parent directories.
+// It does not create the file or any parent directory. The path is under
+// os.UserConfigDir, not Gio's app.DataDir: preferences are config rather than
+// data, and the module stays free of a Gio dependency.
 func Path(appName string) (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
@@ -76,9 +35,9 @@ func Path(appName string) (string, error) {
 	return filepath.Join(dir, appName, "preferences.json"), nil
 }
 
-// LoadFrom reads preferences from path. A missing file is not an error —
-// it returns Default and nil so first-launch code paths are uniform with
-// subsequent launches.
+// A missing file is not an error: it returns Default and nil, so first launch
+// takes the same code path as every later one. An unreadable file and a fresh
+// install differ only in the error, never in the value.
 func LoadFrom(path string) (Preferences, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -94,9 +53,8 @@ func LoadFrom(path string) (Preferences, error) {
 	return p, nil
 }
 
-// SaveTo writes preferences to path, creating intermediate directories,
-// and notifies every live [Observe]/[ObserveFrom] subscription on the same
-// path (in this process) of the new value. Nothing is notified when the
+// It creates intermediate directories and notifies every live Observe
+// subscription on the same path in this process. Nothing is notified when the
 // write fails.
 func SaveTo(path string, p Preferences) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -113,7 +71,6 @@ func SaveTo(path string, p Preferences) error {
 	return nil
 }
 
-// Load reads preferences from the OS-appropriate config dir for appName.
 func Load(appName string) (Preferences, error) {
 	path, err := Path(appName)
 	if err != nil {
@@ -122,7 +79,6 @@ func Load(appName string) (Preferences, error) {
 	return LoadFrom(path)
 }
 
-// Save writes preferences to the OS-appropriate config dir for appName.
 func Save(appName string, p Preferences) error {
 	path, err := Path(appName)
 	if err != nil {
@@ -131,16 +87,11 @@ func Save(appName string, p Preferences) error {
 	return SaveTo(path, p)
 }
 
-// Observe returns an Observable that emits the persisted preferences on
-// subscription and then re-emits on every [Save] to the same app name from
-// this process, so Save and Observe agree. Consecutive duplicate values are
-// collapsed. The stream
-// never completes — unsubscribe (or Take) when done — and it does not
-// watch the file: a write from another process or editor is not observed.
-//
-// Use it to seed the UI with the user's last-saved choice at launch and to
-// keep every consumer of the choice current when the settings screen saves
-// a new one.
+// The stream never completes: unsubscribe, or Take, when done. It does not
+// watch the file: a write from another process or by hand is not observed. A
+// subscriber that falls behind converges on the newest value rather than
+// replaying every save, so it is not the mechanism for anything whose every
+// emission matters.
 func Observe(appName string) rx.Observable[Preferences] {
 	return rx.Defer(func() rx.Observable[Preferences] {
 		path, err := Path(appName)
@@ -151,36 +102,27 @@ func Observe(appName string) rx.Observable[Preferences] {
 	})
 }
 
-// ObserveFrom is the path-based variant of Observe, useful for tests that
-// need to point at a temporary directory rather than the OS config dir. It
-// carries the same contract: initial value, then every SaveTo to the same
-// path, never completing.
+// It keeps Observe's contract.
 func ObserveFrom(path string) rx.Observable[Preferences] {
 	return rx.Defer(func() rx.Observable[Preferences] {
 		return observePath(path)
 	})
 }
 
-// streams is the in-process registry behind the emit-on-write contract:
-// one current-value stream per (cleaned) preferences path, shared by every
-// Observe subscription and fed by every successful Save. It is never pruned,
-// which is why the stream underneath it has to be one that costs nothing
+// It is never pruned, so the stream underneath has to be one that costs nothing
 // while nobody is watching.
 var streams struct {
 	sync.Mutex
 	byPath map[string]pathStream
 }
 
-// pathStream is one path's live multicast: send feeds it (Save), obs hands
-// the current value to a new subscriber and then follows (Observe).
 type pathStream struct {
 	send rx.Observer[Preferences]
 	obs  rx.Observable[Preferences]
 }
 
-// streamFor returns path's stream, creating it — seeded with the value
-// currently on disk — on first use. The registry key is the cleaned path,
-// so Save and Observe spellings of the same file meet the same stream.
+// The key is the cleaned path, so the Save and Observe spellings of one file
+// meet the same stream.
 func streamFor(path string) (pathStream, error) {
 	key := filepath.Clean(path)
 	streams.Lock()
@@ -192,11 +134,10 @@ func streamFor(path string) (pathStream, error) {
 	if err != nil {
 		return pathStream{}, err
 	}
-	// A current-value stream, seeded with what is on disk. Never a bare
-	// rx.Subject: this registry is process-global and never pruned, so every
-	// shell that opened and closed over a process's life would permanently
-	// spend one of a Subject's 32 subscription slots and leave a frozen
-	// cursor behind that eventually pins the saver.
+	// Never a bare rx.Subject: this registry is process-global and never pruned, so
+	// each window that opened and closed would permanently spend one of a Subject's
+	// 32 subscription slots and leave a frozen cursor that eventually pins the
+	// saver.
 	send, obs := stream.Value(p)
 	s := pathStream{send: send, obs: obs}
 	if streams.byPath == nil {
@@ -206,9 +147,8 @@ func streamFor(path string) (pathStream, error) {
 	return s, nil
 }
 
-// notify feeds a successfully saved value to path's live stream, if one
-// exists. With no observers there is nothing to do: the next streamFor
-// reads the file fresh.
+// With no observers there is nothing to do: the next streamFor reads the file
+// fresh.
 func notify(path string, p Preferences) {
 	key := filepath.Clean(path)
 	streams.Lock()
@@ -219,8 +159,6 @@ func notify(path string, p Preferences) {
 	}
 }
 
-// observePath is the shared Observe/ObserveFrom body: the path's multicast
-// with consecutive duplicates collapsed.
 func observePath(path string) rx.Observable[Preferences] {
 	s, err := streamFor(path)
 	if err != nil {

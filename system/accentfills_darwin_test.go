@@ -11,9 +11,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// withLiveAccent replaces the process's live reader for one test. The stub
-// reader returns the recorded set for each appearance with ControlAccent
-// set to accent, so no test reads this machine's own accent.
+// The stub reader returns the recorded set with ControlAccent set to accent, so
+// no test reads this machine's own accent.
 func withLiveAccent(t *testing.T, accent color.NRGBA) {
 	t.Helper()
 	read := func(dark bool) tokens.PlatformColors {
@@ -29,7 +28,6 @@ func withLiveAccent(t *testing.T, accent color.NRGBA) {
 	t.Cleanup(func() { livePlatform = saved })
 }
 
-// unpinnedPlatform is the set a stream with no theme colour emits for a.
 func unpinnedPlatform(t *testing.T, a Appearance) tokens.PlatformColors {
 	t.Helper()
 	th := newConfig(nil).theme(rx.Tuple2[Appearance, a11y.A11yPrefs]{First: a})
@@ -45,10 +43,6 @@ func unpinnedPlatform(t *testing.T, a Appearance) tokens.PlatformColors {
 	return sets[0]
 }
 
-// TestTheMeasuredAccentFillsFollowTheLiveAccent pins that with a live accent
-// other than the recorded blue and no theme colour, the five measured
-// accent rows equal WithAccent's values for that accent. The NSColor-named
-// rows keep what the reader answered.
 func TestTheMeasuredAccentFillsFollowTheLiveAccent(t *testing.T) {
 	purple := tokens.PlatformLight.SystemPurple
 	withLiveAccent(t, purple)
@@ -90,9 +84,6 @@ func TestTheMeasuredAccentFillsFollowTheLiveAccent(t *testing.T) {
 	}
 }
 
-// TestTheMeasuredAccentFillsKeepTheirValuesOnTheRecordedBlue pins that with
-// the recorded blue as the live accent, the five measured accent rows
-// equal the measured values.
 func TestTheMeasuredAccentFillsKeepTheirValuesOnTheRecordedBlue(t *testing.T) {
 	withLiveAccent(t, tokens.PlatformLight.ControlAccent)
 	for _, a := range []Appearance{{}, {Dark: true}} {
@@ -122,10 +113,6 @@ func TestTheMeasuredAccentFillsKeepTheirValuesOnTheRecordedBlue(t *testing.T) {
 	}
 }
 
-// TestAPinnedThemeColourSkipsTheLiveAccentFollow pins that a pinned theme
-// colour rebuilds the set AppKit answered, not a set the live accent has
-// already moved. The pinned colour is the recorded blue and the live accent
-// is purple.
 func TestAPinnedThemeColourSkipsTheLiveAccentFollow(t *testing.T) {
 	blue := tokens.PlatformLight.ControlAccent
 	withLiveAccent(t, tokens.PlatformLight.SystemPurple)

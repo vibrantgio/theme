@@ -9,20 +9,15 @@ import (
 	"github.com/vibrantgio/theme/color"
 )
 
-// The fixtures are painted here rather than stored: an image whose palette
-// is written in the test is an image whose expected answer is written in the
-// test, and a photograph in a repository is a palette nobody can check.
+// The fixtures are painted here rather than stored, so that the expected answer
+// is written in the test; a photograph in a repository is a palette nobody can
+// check.
 
-// band is one horizontal stripe of a fixture: a flat colour and how many
-// rows of the image it covers.
 type band struct {
 	c    stdcolor.NRGBA
 	rows int
 }
 
-// bands paints a w-wide image out of the given stripes, flat colour each, so
-// every distinct colour in the result is one the test named and every share
-// is one the test can count. The image is as tall as the stripes together.
 func bands(w int, parts ...band) *image.NRGBA {
 	h := 0
 	for _, p := range parts {
@@ -41,15 +36,14 @@ func bands(w int, parts ...band) *image.NRGBA {
 	return img
 }
 
-// flat paints one colour over the whole image.
 func flat(w, h int, c stdcolor.NRGBA) *image.NRGBA {
 	return bands(w, band{c, h})
 }
 
 func rgb(r, g, b uint8) stdcolor.NRGBA { return stdcolor.NRGBA{R: r, G: g, B: b, A: 0xff} }
 
-// Fixture colours, with the OKLCh chroma each measures at through the
-// module's own converters — the axis the ranking weighs.
+// The chroma of each fixture colour is measured with the module's own
+// converters.
 var (
 	grey   = rgb(0x9a, 0x9a, 0x9a) // chroma 0.000
 	beige  = rgb(0xd8, 0xcf, 0xc0) // chroma 0.023: drab, but not neutral
@@ -81,9 +75,8 @@ func indexOf(cs []Candidate, want stdcolor.NRGBA) int {
 	return -1
 }
 
-// TestFixtureChromas pins what the fixture colours measure, so a failure in
-// a ranking test below reads as a ranking defect rather than as a fixture
-// that quietly stopped being vivid.
+// A failure in a ranking test then reads as a ranking defect rather than as a
+// fixture that stopped being vivid.
 func TestFixtureChromas(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -103,11 +96,6 @@ func TestFixtureChromas(t *testing.T) {
 	}
 }
 
-// TestExtractRanksKnownPalette is the core fixture: an image of four flat
-// colours in known proportions, extracted and asserted on rank AND on
-// share. The three vivid stripes lead the grey that covers more of the
-// image than all three together, and among themselves they fall in the
-// order their prominence implies.
 func TestExtractRanksKnownPalette(t *testing.T) {
 	img := bands(64,
 		band{grey, 60},
@@ -136,9 +124,6 @@ func TestExtractRanksKnownPalette(t *testing.T) {
 	}
 }
 
-// TestVividMinorityBeatsDullMajority is the ranking rule stated as an
-// image: a tenth of the frame in a vivid red, the rest in a drab beige that
-// is not grey enough for the floor to rescue it.
 func TestVividMinorityBeatsDullMajority(t *testing.T) {
 	img := bands(64, band{beige, 90}, band{red, 10})
 	got := Extract(img)
@@ -156,9 +141,6 @@ func TestVividMinorityBeatsDullMajority(t *testing.T) {
 	}
 }
 
-// TestGreyscaleYieldsGreysByShare: nothing in the image has a hue, so the
-// floor carries the ordering and the answer is the image's own greys, most
-// common first — not noise, and not an invented colour.
 func TestGreyscaleYieldsGreysByShare(t *testing.T) {
 	dark, mid, light := rgb(0x22, 0x22, 0x22), rgb(0x88, 0x88, 0x88), rgb(0xdd, 0xdd, 0xdd)
 	img := bands(64, band{mid, 50}, band{dark, 30}, band{light, 20})
@@ -178,8 +160,6 @@ func TestGreyscaleYieldsGreysByShare(t *testing.T) {
 	}
 }
 
-// TestSingleColourImage: one colour in, one candidate out, at the whole
-// share — no runners-up split off a flat field.
 func TestSingleColourImage(t *testing.T) {
 	got := Extract(flat(120, 90, blue))
 	if len(got) != 1 {
@@ -193,8 +173,6 @@ func TestSingleColourImage(t *testing.T) {
 	}
 }
 
-// TestTinyImages: an image smaller than any sampling stride is read whole,
-// down to the single pixel.
 func TestTinyImages(t *testing.T) {
 	one := Extract(flat(1, 1, red))
 	if len(one) != 1 || one[0].Color != red {
@@ -209,8 +187,6 @@ func TestTinyImages(t *testing.T) {
 	}
 }
 
-// TestNoColourAtAll: nothing to cluster is no candidates, not a panic and
-// not an invented black.
 func TestNoColourAtAll(t *testing.T) {
 	if got := Extract(nil); got != nil {
 		t.Errorf("nil image gave %v, want nil", colors(got))
@@ -224,11 +200,8 @@ func TestNoColourAtAll(t *testing.T) {
 	}
 }
 
-// TestSamplingIsSizeIndependent is the cost cap stated as behaviour: the
-// same picture painted at eight megapixels and at four thousand yields the
-// same candidates, because the large one is read on a stride rather than
-// whole. A change that made extraction scan every pixel would still pass
-// this; a change that made the ANSWER depend on the scan would not.
+// A change that made extraction scan every pixel would still pass this; a
+// change that made the answer depend on the scan would not.
 func TestSamplingIsSizeIndependent(t *testing.T) {
 	small := bands(64, band{grey, 60}, band{orange, 20}, band{blue, 12}, band{green, 8})
 	large := bands(2900, band{grey, 1800}, band{orange, 600}, band{blue, 360}, band{green, 240})
@@ -237,8 +210,6 @@ func TestSamplingIsSizeIndependent(t *testing.T) {
 	}
 }
 
-// TestExtractionIsDeterministic: no randomness in the clustering, so a
-// textured image — not flat blocks — answers identically twice.
 func TestExtractionIsDeterministic(t *testing.T) {
 	img := textured(400, 300)
 	first, second := Extract(img), Extract(img)
@@ -252,9 +223,6 @@ func TestExtractionIsDeterministic(t *testing.T) {
 	}
 }
 
-// TestMaxAndSeparation: the maximum is honoured, and near-duplicates do not
-// fill the row. The fixture is six barely distinguishable blues and one red;
-// the blues must collapse to about one entry, leaving the red visible.
 func TestMaxAndSeparation(t *testing.T) {
 	parts := []band{{red, 10}}
 	for i := 0; i < 6; i++ {
@@ -280,9 +248,6 @@ func TestMaxAndSeparation(t *testing.T) {
 	}
 }
 
-// TestCandidatesAreImagePixels: every candidate is a colour the image
-// contains, which is what makes a swatch honest and keeps the answer in
-// gamut without a mapping step.
 func TestCandidatesAreImagePixels(t *testing.T) {
 	img := textured(200, 150)
 	present := map[stdcolor.NRGBA]bool{}
@@ -299,8 +264,6 @@ func TestCandidatesAreImagePixels(t *testing.T) {
 	}
 }
 
-// TestWeightOrderingIsMonotonic: whatever the picture, the answer comes
-// back in descending prominence.
 func TestWeightOrderingIsMonotonic(t *testing.T) {
 	for name, img := range map[string]image.Image{
 		"textured": textured(300, 200),
@@ -316,10 +279,6 @@ func TestWeightOrderingIsMonotonic(t *testing.T) {
 	}
 }
 
-// textured paints a fixture with no flat regions at all: a vertical
-// lightness gradient in a blue-green over most of the frame, a warm band
-// across the lower third, and a small vivid patch — the shape of a
-// photograph, built from arithmetic so no picture has to be stored.
 func textured(w, h int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
@@ -354,10 +313,7 @@ func sameColors(a, b []stdcolor.NRGBA) bool {
 	return true
 }
 
-// TestStrideHonoursTheBudgetAtEveryShape: the sampling cap is a cap, not an
-// estimate. A long thin image is the case an area-based step gets wrong —
-// the step that would cover a square of the same area leaves a
-// one-pixel-wide strip sampled on every row of its length.
+// A long thin image is the case that an area-based step gets wrong.
 func TestStrideHonoursTheBudgetAtEveryShape(t *testing.T) {
 	for _, wh := range [][2]int{
 		{1, 1}, {1, 20_000_000}, {20_000_000, 1}, {5000, 4000}, {141, 141}, {1, 20001},
@@ -374,9 +330,7 @@ func TestStrideHonoursTheBudgetAtEveryShape(t *testing.T) {
 	}
 }
 
-// One hue at four depths, from a photograph of a lake sampled before this
-// gathering existed: the row it produced then was four blues and offered one
-// choice four times.
+// One hue at four depths, sampled from a photograph of a lake.
 var (
 	skyDeep = rgb(0x1f, 0x65, 0xa1) // hue 249, chroma 0.118 — the most chromatic
 	skyMid  = rgb(0x39, 0x84, 0xbe) // hue 245, chroma 0.116
@@ -384,9 +338,6 @@ var (
 	skyDark = rgb(0x19, 0x4a, 0x69) // hue 240, chroma 0.074
 )
 
-// TestOneHueAtSeveralDepthsIsOneCandidate: a sky is one colour however many
-// depths it was sampled at, it holds the share of all of them, and the
-// swatch offered for it is the member that carries the hue most clearly.
 func TestOneHueAtSeveralDepthsIsOneCandidate(t *testing.T) {
 	img := bands(64, band{skyMid, 40}, band{skyPale, 25}, band{skyDeep, 20}, band{skyDark, 15})
 	got := Extract(img)
@@ -401,9 +352,6 @@ func TestOneHueAtSeveralDepthsIsOneCandidate(t *testing.T) {
 	}
 }
 
-// TestHueTellsColoursApart: the gathering is a hue question, so colours a
-// hue apart survive it and colours a shade apart do not — asserted at both
-// sides of the threshold rather than on one example.
 func TestHueTellsColoursApart(t *testing.T) {
 	near := rgb(0x2d, 0x7a, 0xb0) // ~10 degrees off skyMid
 	far := rgb(0x2f, 0xb5, 0x4a)  // green, most of a quarter-turn away
@@ -417,9 +365,6 @@ func TestHueTellsColoursApart(t *testing.T) {
 	}
 }
 
-// TestGatheredSharesAccountForThePicture: with room for every colour in it,
-// the shares add up to the whole picture. A row whose percentages sum to a
-// third of the image is a row whose percentages mean nothing.
 func TestGatheredSharesAccountForThePicture(t *testing.T) {
 	img := bands(64,
 		band{skyMid, 30}, band{skyPale, 20}, band{skyDark, 10}, // one blue, three depths

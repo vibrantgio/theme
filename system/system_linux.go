@@ -9,34 +9,10 @@ import (
 	"time"
 )
 
-// linuxSource reads the desktop accent colour where a desktop exposes one,
-// detected via XDG_CURRENT_DESKTOP (see desktopFromXDG):
-//
-//   - GNOME 47+: `gsettings get org.gnome.desktop.interface accent-color`,
-//     a named enum mapped to libadwaita's published colours
-//     (gnomeAccentColor). Older GNOME has no such key; the gsettings error
-//     folds to "no accent".
-//   - KDE Plasma: the AccentColor=r,g,b key in [General] of
-//     $XDG_CONFIG_HOME/kdeglobals (kdeGlobalsAccent). The key exists only
-//     when the user picked an explicit accent; a plain colour scheme folds
-//     to "no accent".
-//   - Anything else: no accent.
-//
-// "No accent" leaves Appearance.AccentColorSet false, and LiveTheme then
-// falls back to the default colour's pair. The colour travels as
-// Appearance.AccentColor — Linux accents are arbitrary colours (KDE
-// literally so), not the macOS [Accent] enum.
-//
-// The accent read is throttled exactly like the darwin source's: the GNOME
-// path is a fork+exec of `gsettings`, too costly per poll tick, so the
-// value is re-read at most once per accentInterval and served from cache
-// in between. A worst-case accent change reaches the theme within
-// accentInterval plus one poll.
-//
-// Dark mode is not read yet — Dark stays false. A live implementation
-// would ask the org.freedesktop.appearance portal (or gsettings
-// color-scheme); that is a later milestone (see the package doc's support
-// matrix).
+// Older GNOME has no accent-color key, and the gsettings error folds to no
+// accent. The KDE key exists only when the user picked an explicit accent. The
+// GNOME read is a fork and exec of gsettings, too costly per poll tick, so the
+// accent is re-read at most once per accentInterval.
 type linuxSource struct {
 	accentInterval time.Duration
 	now            func() time.Time           // injectable clock for tests
@@ -45,8 +21,8 @@ type linuxSource struct {
 	mu         sync.Mutex
 	color      color.NRGBA
 	colorSet   bool
-	accentRead bool      // whether accent has ever been read
-	accentAt   time.Time // when accent was last read
+	accentRead bool
+	accentAt   time.Time
 }
 
 func newLinuxSource() *linuxSource {
@@ -65,9 +41,7 @@ func (s *linuxSource) Read() (Appearance, error) {
 	}, nil
 }
 
-// readAccentThrottled invokes the accent reader at most once per
-// accentInterval, serving the cached value in between. The first Read()
-// always performs the read so the initial Appearance is accurate.
+// The first Read always reads, so the initial Appearance is accurate.
 func (s *linuxSource) readAccentThrottled() (color.NRGBA, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -80,10 +54,6 @@ func (s *linuxSource) readAccentThrottled() (color.NRGBA, bool) {
 	return s.color, s.colorSet
 }
 
-// readLinuxAccent dispatches on the detected desktop family. Every failure
-// along the way — unknown desktop, missing binary, missing key, malformed
-// file — folds to "no accent" rather than an error, per the package's
-// error contract.
 func readLinuxAccent() (color.NRGBA, bool) {
 	switch desktopFromXDG(os.Getenv("XDG_CURRENT_DESKTOP")) {
 	case "gnome":
@@ -110,8 +80,8 @@ func readKDEAccent() (color.NRGBA, bool) {
 	return kdeGlobalsAccent(string(content))
 }
 
-// configHome resolves $XDG_CONFIG_HOME with the basedir-spec default of
-// ~/.config, which is where KDE keeps kdeglobals.
+// KDE keeps kdeglobals in $XDG_CONFIG_HOME, which the basedir spec defaults to
+// ~/.config.
 func configHome() string {
 	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
 		return dir
@@ -123,9 +93,8 @@ func configHome() string {
 	return filepath.Join(home, ".config")
 }
 
-// platformColor reports no colour: a Linux desktop publishes nothing an
-// application that has chosen none should paint itself with, so a stream
-// with no palette option keeps the package's own default pair.
+// A Linux desktop publishes no colour that an application that has chosen none
+// should paint itself with.
 func platformColor() (color.NRGBA, bool) { return color.NRGBA{}, false }
 
 func defaultSource() Source { return newLinuxSource() }
